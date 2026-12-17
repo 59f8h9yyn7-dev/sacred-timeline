@@ -52,6 +52,7 @@ ny-1931 | q | Manhattan, New York City | Manhattan, 1931
 bishop-attico | ll | 40.76262,-73.97036 | e | l'attico dei Bishop è al 480 di Park Avenue (angolo 58ª strada)
 ronin-asta | q | Lotte New York Palace, New York || 455 Madison Avenue, New York | l'asta nella cantina dell'hotel della serata di beneficenza (esterni: New York Palace)
 kate-zia | ll | 40.72336,-73.98169 | e | all'angolo tra la 4ª strada Est e Avenue B, East Village
+kate-casa | - | New York, indirizzo non detto
 feast | q | Manhattan, New York City | indirizzo non detto
 happy-condo | q | Manhattan, New York City | indirizzo non detto
 peter-monolocale | q | Manhattan, New York City | indirizzo non detto
@@ -241,6 +242,7 @@ barton-fattoria | - | luogo tenuto segreto
 strada-1991 | - | luogo non detto
 fury-strada | - | città non detta
 peggy-casa | - | luogo non detto
+bob-madre | - | luogo non detto
 sword-hq | - | luogo non detto
 tomba-natasha | - | luogo non detto
 jane-ospedale | - | luogo non detto
@@ -296,6 +298,7 @@ nuova-asgard | q | Tønsberg, Norway | Nuova Asgard sorge a Tønsberg
 norvegia-well | ll | 61.0,8.5 | r | Norvegia, punto non detto
 norvegia-odino | ll | 59.0,5.6 | r | scogliera sulla costa norvegese, punto non detto
 norvegia-roulotte | ll | 61.5,9.5 | r | Norvegia, punto non detto
+thor-bosco | - | luogo non detto
 monaco | q | Circuit de Monaco || Monaco
 stoccarda | q | Schlossplatz, Stuttgart || Stuttgart, Germany
 berna | q | Bern, Switzerland

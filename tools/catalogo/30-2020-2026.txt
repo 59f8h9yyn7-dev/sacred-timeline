@@ -294,4 +294,13 @@ londra | Ultron attacca Londra con la tempesta di nanobot.
 sanctum | Dopo i titoli: Strange esce dalla Dimensione Specchio e avverte Wong.
 
 == Avengers: Doomsday
-! Esce il 18 dicembre 2026: i luoghi si aggiungono dopo l'uscita.
+! Gran parte del film è fuori dal 616: Doomstadt in Latveria, la casa di Steve e il cannone di Terra-828; la X-Mansion e il cannone di Terra-10005; la New York della Terra-1127; la TVA, Yggdrasil e Battleworld. Qui solo i luoghi del 616.
++excelsior | Excelsior | l'astronave dei Fantastici Quattro, arrivata da Terra-828 | mezzi | x | - | - | Thor sale a bordo e ritrova Steve.
+avengers-tower | I Fantastici Quattro, Thor e Steve incontrano gli Avengers e i Nuovi Avengers.
+peggy-casa | ? Il racconto di Steve: Loki porta via lui e Peggy prima che arrivi la TVA.
+birnin-zana | ? Sue e Ben chiedono aiuto a Shuri, che li porta da Namor.
+talokan | Il mare si è ritirato: qui sorge il cannone della Terra-616, poi distrutto da Sue e Namor.
++kate-casa | Appartamento di Kate Bishop | New York (luogo non detto) | nyc-mid | m | - | - | Scott saluta Cassie; è qui, con Kate e Kamala, che lei riceve la sua ultima telefonata.
++thor-bosco | Casa nel bosco di Thor e Love | luogo non detto | europa | m | - | - | ? Thor vive qui con Love; nel bosco invoca Odino e ne riceve la forza.
++bob-madre | Casa della madre di Bob | luogo non detto | usa | m | - | - | Il Professor X aiuta Bob a tornare Sentry; una Haazareth li attacca.
++ultima-incursione | L'ultima Incursione | tra la Terra-616 e la Terra-828 | spazio | s | - | - | Shang-Chi, Magneto e Sentry cercano di tenere separati i due pianeti.
