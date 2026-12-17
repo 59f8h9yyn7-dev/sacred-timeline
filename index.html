@@ -1695,6 +1695,11 @@ button.g6-r:active{background:rgba(237,115,46,.2)}
 .c6-r.dv .c6-st{color:#ffd166;border:1px dashed rgba(255,209,102,.55)}
 .c6-add{display:flex;align-items:center;gap:6px;margin:6px 12px 12px;height:32px;padding:0 12px;border-radius:9px;border:1px dashed rgba(255,255,255,.25);background:none;color:var(--ink-2);font:600 13px/1 var(--font-ui)}
 .c6-add svg{width:15px;height:15px}
+.c6-rt b em.c6-un{background:rgba(94,169,193,.22);color:#9fdcf0;letter-spacing:.04em}
+.c6-ou{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:10px 12px;border-top:1px solid rgba(255,255,255,.06)}
+.c6-ou small{flex-basis:100%;font:600 11px/1.2 var(--font-ui);color:var(--ink-3)}
+.c6-ou button{display:flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:999px;border:1px solid rgba(94,169,193,.55);background:rgba(94,169,193,.12);color:var(--ink);font:600 12.5px/1 var(--font-ui)}
+.c6-ou button i{font:600 11px/1 var(--font-mono);font-style:normal;color:#9fdcf0}
 .c6-empty{margin:30px 20px;text-align:center;color:var(--ink-3);font-size:14px}
 .c6-ed{position:absolute;left:0;right:0;bottom:0;z-index:2;max-height:88%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 14px calc(18px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#16131c;border-top:1px solid rgba(255,255,255,.16);box-shadow:0 -24px 60px rgba(0,0,0,.65)}
 .c6-ed[hidden]{display:none}
@@ -9137,6 +9142,11 @@ function mvSelect0(s, fly){
     ${br.length ? `<div class="mvp-b"><small>Ponti verso</small>${br.map(o => `<button class="mvp-u" data-u="${esc(o.key)}" style="--c:${o.col}">${esc(uniLabel(o.U.uc) || o.U.uc)}</button>`).join('')}</div>` : ''}
     <div class="mvp-a"><button class="btn" data-a="map"><svg class="i"><use href="#i-route"/></svg>Sul ramo della mappa</button><button class="btn" data-a="chr"><svg class="i"><use href="#i-history"/></svg>In cronologia</button>${s.isSL ? '<button class="btn w6-go" data-a="w616"><svg class="i"><use href="#i-globe"/></svg>Mondo 616 · la Terra</button><button class="btn c6-go" data-a="c616"><svg class="i"><use href="#i-list"/></svg>Catalogo dei luoghi del 616</button>' : ''}</div>`;
   $('#mvP').hidden = false;
+  if (!s.isSL) c6Load().then(() => {
+    if (MV.sel !== s || $('#mvP .c6-go')) return;
+    const n = C6.data.titoli.reduce((a, T) => a + c6Rows(T[0]).filter(r => r.s !== -1 && c6Uni(r.p.zona) === U.uc).length, 0); if (!n) return;
+    $('#mvP .mvp-a').insertAdjacentHTML('beforeend', `<button class="btn c6-go" data-a="c6u" data-un="${esc(U.uc)}"><svg class="i"><use href="#i-list"/></svg>Luoghi · ${esc(c6UniName(U.uc))}</button>`);
+  }).catch(() => {});
 }
 $('#mvP').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -9144,6 +9154,7 @@ $('#mvP').addEventListener('click', e => {
   if (b.dataset.a === 'x'){ MV.sel = null; $('#mvP').hidden = true; return; }
   if (b.dataset.a === 'w616'){ w6Open(); return; }
   if (b.dataset.a === 'c616'){ c6Open(); return; }
+  if (b.dataset.a === 'c6u'){ c6Open('', b.dataset.un); return; }
   if (b.dataset.p != null){ openTitle(+b.dataset.p, true); return; }
   if (b.dataset.u != null){ const o = MV.sys.byKey.get(b.dataset.u); if (o) mvSelect(o, true); return; }
   if (!s) return;
@@ -11778,7 +11789,7 @@ function g6Search(q){
   Cc.sort((a, b) => b[0] - a[0]);
   let h = '';
   if (P.length) h += `<h4>Luoghi del 616</h4>` + P.slice(0, 14).map(([, p]) => `<button type="button" data-k="${esc(p.k)}"><span class="c6-ic" style="--c:${esc(C6_COL[p.tipo] || '#999')}">${esc(C6_IC[p.tipo] || '•')}</span><span><b>${esc(p.nome)}</b><small>${esc(p.dove || '')}${p.lat == null ? ' · senza punto' : ''}</small></span></button>`).join('');
-  if (Tt.length) h += `<h4>Titoli</h4>` + Tt.map(([, t]) => { const nn = c6Rows(t[0]).filter(r => r.s !== -1).length; return `<button type="button" data-t="${esc(t[0])}"><span class="c6-ic t">${esc(c6Year(t[0]) || '·')}</span><span><b>${esc(t[0])}</b><small>${nn === 1 ? '1 luogo' : nn + ' luoghi'}</small></span></button>`; }).join('');
+  if (Tt.length) h += `<h4>Titoli</h4>` + Tt.map(([, t]) => { const nn = c6Rows616(t[0]).filter(r => r.s !== -1).length; return `<button type="button" data-t="${esc(t[0])}"><span class="c6-ic t">${esc(c6Year(t[0]) || '·')}</span><span><b>${esc(t[0])}</b><small>${nn === 1 ? '1 luogo' : nn + ' luoghi'}</small></span></button>`; }).join('');
   if (Cc.length) h += `<h4>Città e paesi</h4>` + Cc.slice(0, 6).map(c => `<button type="button" data-ll="${c[2]},${c[3]}" data-c="${c[4]}"><span class="c6-ic w">◎</span><span><b>${esc(c[1])}</b><small>${c[4]}</small></span></button>`).join('');
   box.innerHTML = h || `<p class="g6-note">Niente con «${esc(q)}».</p>`;
 }
@@ -11798,7 +11809,7 @@ function g6Fit(list, then){
   g6FlyTo({ lat: cc[0], lon: cc[1], alt, head: 0 }, null, then);
 }
 function g6Title(t){
-  const rows = c6Rows(t).filter(r => r.s !== -1), pts = g6Points(), on = rows.map(r => pts.find(p => p.k === r.k)).filter(Boolean);
+  const rows = c6Rows616(t).filter(r => r.s !== -1), pts = g6Points(), on = rows.map(r => pts.find(p => p.k === r.k)).filter(Boolean);
   G6.list = { t, keys: rows.map(r => r.k) };
   g6ShowSheet(`<header style="--c:#e9e2da"><span class="ic t">${esc(c6Year(t) || '·')}</span><div><b>${esc(t)}</b><small>${rows.length === 1 ? '1 luogo' : rows.length + ' luoghi'}${on.length < rows.length ? ` · ${on.length} sulla Terra` : ''}</small></div><button class="x" type="button" data-a="x" aria-label="Chiudi"><svg class="i"><use href="#i-close"/></svg></button></header>
     <div class="g6-list">${rows.map(r => { const p = r.p, q = pts.find(x => x.k === r.k); return `<button type="button" data-k="${esc(r.k)}"${q ? '' : ' class="off"'}><span class="c6-ic" style="--c:${esc(C6_COL[p.tipo] || '#999')}">${esc(C6_IC[p.tipo] || '•')}</span><span><b>${esc(p.nome)}</b><small>${esc(p.dove || '')}${q ? '' : ' · non sulla Terra'}</small></span></button>`; }).join('')}</div>
@@ -11902,7 +11913,7 @@ window.__g6 = G6; window.__m6 = M6; window.__g6fn = { g6Sel, g6Pick, g6Show, g6F
    Qui l'utente la corregge. Le correzioni restano in doc.cat616 e si salvano con la mappa:
    s voce confermata (1) o tolta (-1) · n nota riscritta · p luogo corretto (nome, dove, tipo, zona) ·
    nuovi luoghi aggiunti a mano · add voci aggiunte ai titoli. Una voce è "titolo|luogo". ================= */
-const C6 = { on: false, busy: false, data: null, w6k: new Set(), el: null, view: 't', q: '', tipi: new Set(), st: '', open: new Set(), shut: new Set(), zopen: new Set(), ed: null };
+const C6 = { on: false, busy: false, data: null, w6k: new Set(), el: null, uni: '616', view: 't', q: '', tipi: new Set(), st: '', open: new Set(), shut: new Set(), zopen: new Set(), ed: null };
 const C6_COL = { r: '#7fd1a8', m: '#ed732e', i: '#c79bff', s: '#6fc3ff', d: '#ff86b0', x: '#e9d27a' };
 const C6_IC = { r: 'R', m: 'M', i: 'I', s: 'S', d: 'D', x: 'X' };
 const C6_PREC = { e: 'edificio', q: 'quartiere', c: 'città', r: 'regione' };
@@ -11921,6 +11932,13 @@ function c6Place(k){
   return { k, nome: o.nome != null ? o.nome : b[0], dove: o.dove != null ? o.dove : b[1], zona: o.zona || b[2], tipo: o.tipo || b[3], lat: ll ? ll[0] : b[4], lon: ll ? ll[1] : b[5], prec: ll ? 'e' : b[6] || '', fonte: ll ? 'posizione corretta da te' : b[7] || '', llFix: !!ll, mine: !C6.data.luoghi[k], fixed: !!c6G('p', k) };
 }
 const c6Title = t => C6.data.titoli.find(x => x[0] === t);
+// every zone belongs to the 616 unless it names another universe (4th field): those places live in the catalogue of their own universe
+const c6Uni = z => (C6.data.zone.find(x => x[0] === z) || [])[3] || '616';
+const c6Unis = () => [['616', 'Terra-616'], ...C6.data.zone.filter(z => z[3]).map(z => [z[3], z[1]])];
+const c6UniName = u => (c6Unis().find(x => x[0] === u) || [u, 'Terra-' + u])[1];
+const c6Filt = () => !!(C6.q || C6.tipi.size || C6.st || C6.uni !== '616');
+const c6InU = r => !!C6.q || c6Uni(r.p.zona) === C6.uni; // a search looks everywhere
+const c6Rows616 = t => c6Rows(t).filter(r => c6Uni(r.p.zona) === '616');
 function c6Row(t, k, nota0, added, s0){
   const id = t + '|' + k, n = c6G('n', id), us = c6G('s', id), s = us != null ? us : s0 || 0, raw = n != null ? n : nota0;
   return { t, k, id, p: c6Place(k), nota: raw.replace(/^\?\s*/, ''), nota0: nota0.replace(/^\?\s*/, ''), s, s0: s0 || 0, dv: !s && raw.startsWith('?'), added, edited: n != null };
@@ -11933,7 +11951,7 @@ function c6Rows(t){
 }
 function c6Where(k){ const out = []; for (const T of C6.data.titoli){ const r = c6Rows(T[0]).find(x => x.k === k); if (r) out.push(r); } return out; }
 // all the places at once (for the globe): key → the titles where it is still listed
-function c6WhereAll(){ const m = new Map(); for (const T of C6.data.titoli) for (const r of c6Rows(T[0])){ if (r.s === -1) continue; let a = m.get(r.k); if (!a) m.set(r.k, a = []); a.push(r); } return m; }
+function c6WhereAll(){ const m = new Map(); for (const T of C6.data.titoli) for (const r of c6Rows616(T[0])){ if (r.s === -1) continue; let a = m.get(r.k); if (!a) m.set(r.k, a = []); a.push(r); } return m; }
 function c6Year(t){ const pi = w6Prod(t); return pi != null ? CARDS.prods[pi][2].slice(0, 4) : ''; }
 async function c6Load(){
   if (C6.data) return;
@@ -11942,16 +11960,20 @@ async function c6Load(){
     w6Index()]);
   C6.data = d; W6.z3k = null;
 }
-async function c6Open(st){
+async function c6Open(st, uni){
   if (C6.on || C6.busy) return;
   C6.busy = true; BB('catalogo616-apri');
   try { await c6Load(); }
   catch (e){ C6.busy = false; toast('Non riesco a caricare il catalogo dei luoghi adesso'); return; }
   C6.busy = false;
   const el = c6Dom(); el.hidden = false; C6.on = true;
-  $('.c6-tt small', el).textContent = C6.data.stato === 'bozza' ? 'Terra-616 · bozza da correggere' : 'Terra-616 · luoghi e posizioni';
+  c6SetUni(uni || '616');
   if (typeof st === 'string'){ C6.st = st; C6.shut.clear(); }
   c6Chips(); c6Prog(); c6List();
+}
+function c6SetUni(u){
+  C6.uni = c6Unis().some(x => x[0] === u) ? u : '616'; C6.shut.clear();
+  $('.c6-tt small', C6.el).textContent = c6UniName(C6.uni) + (C6.uni === '616' ? ' · luoghi e posizioni' : ' · luoghi');
 }
 async function c6OpenPlace(k){ await c6Open(); if (C6.on && c6Place(k)) c6Edit({ k }); }
 function c6Close(){ if (C6.ed) c6EdClose(); C6.on = false; if (C6.el) C6.el.hidden = true; if (W6.on){ W6.dirty = 2; G6.dirty = 3; G6.pts = null; } }
@@ -11973,6 +11995,7 @@ function c6Dom(){
   inp.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { C6.q = inp.value.trim(); C6.shut.clear(); c6List(); $('.c6-list', el).scrollTop = 0; }, 180); });
   el.addEventListener('click', c6Click);
   el.addEventListener('change', e => {
+    if (e.target.matches('.c6-usel')){ c6SetUni(e.target.value); c6Prog(); c6List(); $('.c6-list', el).scrollTop = 0; return; }
     if (e.target.matches('.c6-sel')){ C6.st = e.target.value; C6.shut.clear(); c6List(); $('.c6-list', el).scrollTop = 0; return; }
     const f = e.target.closest('[data-f]'); if (f && f.dataset.f !== 'cerca' && C6.ed && !C6.ed.add) c6Commit();
   });
@@ -11981,15 +12004,16 @@ function c6Dom(){
 }
 function c6Chips(){
   const T = C6.data.tipi;
-  $('.c6-chips', C6.el).innerHTML = `<select class="c6-sel" aria-label="Quali voci"><option value="">Tutte le voci</option><option value="todo">Da controllare</option><option value="dv">Da verificare (?)</option><option value="ok">Confermate</option><option value="no">Tolte</option><option value="me">Corrette o aggiunte</option><option value="np">Sulla Terra, senza punto</option><option value="pr">Sulla Terra, punto solo città o regione</option></select>` +
+  $('.c6-chips', C6.el).innerHTML = `<select class="c6-sel c6-usel" aria-label="Universo">${c6Unis().map(([u, n]) => `<option value="${esc(u)}">${esc(n)}</option>`).join('')}</select><select class="c6-sel c6-vsel" aria-label="Quali voci"><option value="">Tutte le voci</option><option value="todo">Da controllare</option><option value="dv">Da verificare (?)</option><option value="ok">Confermate</option><option value="no">Tolte</option><option value="me">Corrette o aggiunte</option><option value="np">Sulla Terra, senza punto</option><option value="pr">Sulla Terra, punto solo città o regione</option></select>` +
     Object.keys(T).map(k => `<button type="button" class="c6-chip${C6.tipi.has(k) ? ' on' : ''}" data-tipo="${k}" style="--c:${C6_COL[k]}"><i>${C6_IC[k]}</i>${esc(T[k])}</button>`).join('');
-  $('.c6-sel', C6.el).value = C6.st;
+  $('.c6-vsel', C6.el).value = C6.st; $('.c6-usel', C6.el).value = C6.uni;
 }
 function c6Prog(){
   if (!C6.el) return;
   let n = 0, done = 0, dv = 0, me = 0; const ks = new Set();
-  for (const T of C6.data.titoli) for (const r of c6Rows(T[0])){ n++; ks.add(r.k); if (r.s) done++; else if (r.dv) dv++; if (r.added || r.edited) me++; }
-  $('.c6-pt', C6.el).innerHTML = `<b>${done}</b> di ${n} voci controllate · ${dv} da verificare · ${C6.data.titoli.length} titoli · ${ks.size} luoghi${me ? ` · ${me} tue correzioni` : ''}`;
+  const ts = new Set();
+  for (const T of C6.data.titoli) for (const r of c6Rows(T[0])){ if (c6Uni(r.p.zona) !== C6.uni) continue; ts.add(T[0]); n++; ks.add(r.k); if (r.s) done++; else if (r.dv) dv++; if (r.added || r.edited) me++; }
+  $('.c6-pt', C6.el).innerHTML = `<b>${done}</b> di ${n} voci controllate · ${dv} da verificare · ${C6.uni === '616' ? C6.data.titoli.length + ' titoli' : ts.size === 1 ? '1 titolo' : ts.size + ' titoli'} · ${ks.size === 1 ? '1 luogo' : ks.size + ' luoghi'}${me ? ` · ${me} tue correzioni` : ''}`;
   $('.c6-prog .bar i', C6.el).style.width = (n ? done / n * 100 : 0).toFixed(1) + '%';
 }
 function c6Pass(r){
@@ -12000,7 +12024,7 @@ function c6Pass(r){
     case 'ok': return r.s === 1;
     case 'no': return r.s === -1;
     case 'me': return r.added || r.edited || r.p.fixed;
-    case 'np': return 'rmi'.includes(r.p.tipo) && r.p.lat == null;
+    case 'np': return 'rmi'.includes(r.p.tipo) && r.p.lat == null && c6Uni(r.p.zona) === '616';
     case 'pr': return 'rmi'.includes(r.p.tipo) && r.p.lat != null && (r.p.prec === 'c' || r.p.prec === 'r');
   }
   return true;
@@ -12008,32 +12032,34 @@ function c6Pass(r){
 const c6ZoneName = z => (C6.data.zone.find(x => x[0] === z) || [z, z])[1];
 const c6Match = (r, q) => !q || c6Norm([r.p.nome, r.p.dove, r.nota, r.t, c6ZoneName(r.p.zona)].join(' ')).includes(q);
 const c6Mark = (s, dv) => s === 1 ? '✓' : s === -1 ? '✕' : dv ? '?' : '';
+const c6UTag = p => { const u = c6Uni(p.zona); return u === C6.uni ? '' : `<em class="c6-un">${esc(c6UniName(u))}</em>`; };
 const c6Cls = (s, dv) => s === 1 ? ' ok' : s === -1 ? ' no' : dv ? ' dv' : '';
 function c6RowHtml(r){
   const p = r.p;
-  return `<button type="button" class="c6-r${c6Cls(r.s, r.dv)}" data-t="${esc(r.t)}" data-k="${esc(r.k)}"><span class="c6-ic" style="--c:${C6_COL[p.tipo] || '#999'}">${C6_IC[p.tipo] || '•'}</span><span class="c6-rt"><b>${esc(p.nome)}${w6Keys3d().has(r.k) ? '<em class="c6-3d">3D</em>' : ''}${r.added ? '<em class="c6-me">AGGIUNTO</em>' : ''}</b><small>${esc(p.dove)}</small>${r.nota ? `<span>${esc(r.nota)}</span>` : ''}</span><span class="c6-st">${c6Mark(r.s, r.dv)}</span></button>`;
+  return `<button type="button" class="c6-r${c6Cls(r.s, r.dv)}" data-t="${esc(r.t)}" data-k="${esc(r.k)}"><span class="c6-ic" style="--c:${C6_COL[p.tipo] || '#999'}">${C6_IC[p.tipo] || '•'}</span><span class="c6-rt"><b>${esc(p.nome)}${c6UTag(p)}${w6Keys3d().has(r.k) ? '<em class="c6-3d">3D</em>' : ''}${r.added ? '<em class="c6-me">AGGIUNTO</em>' : ''}</b><small>${esc(p.dove)}</small>${r.nota ? `<span>${esc(r.nota)}</span>` : ''}</span><span class="c6-st">${c6Mark(r.s, r.dv)}</span></button>`;
 }
 function c6PlaceHtml(e){
   const p = e.p, rs = e.rows, ok = rs.every(r => r.s === 1), no = rs.every(r => r.s === -1), dv = rs.some(r => r.dv), ts = rs.map(r => r.t);
   const s = ok ? 1 : no ? -1 : 0;
-  return `<button type="button" class="c6-r${c6Cls(s, dv)}" data-k="${esc(p.k)}"><span class="c6-ic" style="--c:${C6_COL[p.tipo] || '#999'}">${C6_IC[p.tipo] || '•'}</span><span class="c6-rt"><b>${esc(p.nome)}${w6Keys3d().has(p.k) ? '<em class="c6-3d">3D</em>' : ''}${p.mine ? '<em class="c6-me">AGGIUNTO</em>' : ''}</b><small>${esc(p.dove)}</small><span class="c6-zt">${ts.length === 1 ? 'In 1 titolo' : `In ${ts.length} titoli`}: ${esc(ts.slice(0, 4).join(' · '))}${ts.length > 4 ? ' …' : ''}</span></span><span class="c6-st">${c6Mark(s, dv)}</span></button>`;
+  return `<button type="button" class="c6-r${c6Cls(s, dv)}" data-k="${esc(p.k)}"><span class="c6-ic" style="--c:${C6_COL[p.tipo] || '#999'}">${C6_IC[p.tipo] || '•'}</span><span class="c6-rt"><b>${esc(p.nome)}${c6UTag(p)}${w6Keys3d().has(p.k) ? '<em class="c6-3d">3D</em>' : ''}${p.mine ? '<em class="c6-me">AGGIUNTO</em>' : ''}</b><small>${esc(p.dove)}</small><span class="c6-zt">${ts.length === 1 ? 'In 1 titolo' : `In ${ts.length} titoli`}: ${esc(ts.slice(0, 4).join(' · '))}${ts.length > 4 ? ' …' : ''}</span></span><span class="c6-st">${c6Mark(s, dv)}</span></button>`;
 }
 function c6List(){
   if (!C6.el || !C6.data) return;
-  const box = $('.c6-list', C6.el), q = c6Norm(C6.q), filt = !!(q || C6.tipi.size || C6.st);
+  const box = $('.c6-list', C6.el), q = c6Norm(C6.q), filt = c6Filt();
   let h = '';
   if (C6.view === 't'){
     for (const T of C6.data.titoli){
-      const t = T[0], all = c6Rows(t), rows = all.filter(r => c6Pass(r) && c6Match(r, q)), tq = !!q && c6Norm(t).includes(q) && !C6.tipi.size && !C6.st;
+      const t = T[0], every = c6Rows(t), all = every.filter(c6InU), rows = all.filter(r => c6Pass(r) && c6Match(r, q)), tq = !!q && c6Norm(t).includes(q) && !C6.tipi.size && !C6.st;
+      const oth = q ? [] : c6Unis().filter(([u]) => u !== C6.uni).map(([u, n]) => [u, n, every.filter(r => c6Uni(r.p.zona) === u).length]).filter(x => x[2]);
       if (filt && !rows.length && !tq) continue;
       const open = filt ? !C6.shut.has(t) : C6.open.has(t), done = all.filter(r => r.s).length;
       h += `<section class="c6-t${open ? ' open' : ''}"><button type="button" class="c6-th" data-a="tog" data-t="${esc(t)}"><em>${esc(c6Year(t))}</em><b>${esc(t)}</b><span class="n">${all.length}</span><span class="pg"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></span></button>`;
-      if (open) h += `<div class="c6-tb">${T[1] ? `<p class="c6-tn">${esc(T[1])}</p>` : ''}${(filt && rows.length ? rows : all).map(c6RowHtml).join('')}<button type="button" class="c6-add" data-a="add" data-t="${esc(t)}"><svg class="i"><use href="#i-plus"/></svg>Aggiungi un luogo</button></div>`;
+      if (open) h += `<div class="c6-tb">${T[1] ? `<p class="c6-tn">${esc(T[1])}</p>` : ''}${(filt && rows.length ? rows : all).map(c6RowHtml).join('')}${oth.length ? `<div class="c6-ou"><small>Negli altri universi</small>${oth.map(([u, n, k]) => `<button type="button" data-a="uni" data-u="${esc(u)}" data-t="${esc(t)}">${esc(n)}<i>${k}</i></button>`).join('')}</div>` : ''}<button type="button" class="c6-add" data-a="add" data-t="${esc(t)}"><svg class="i"><use href="#i-plus"/></svg>Aggiungi un luogo</button></div>`;
       h += '</section>';
     }
   } else {
     const byK = new Map();
-    for (const T of C6.data.titoli) for (const r of c6Rows(T[0])){ let e = byK.get(r.k); if (!e) byK.set(r.k, e = { p: r.p, rows: [] }); e.rows.push(r); }
+    for (const T of C6.data.titoli) for (const r of c6Rows(T[0]).filter(c6InU)){ let e = byK.get(r.k); if (!e) byK.set(r.k, e = { p: r.p, rows: [] }); e.rows.push(r); }
     for (const [zk, zn] of C6.data.zone){
       const zq = !!q && c6Norm(zn).includes(q);
       const items = [...byK.values()].filter(e => e.p.zona === zk && e.rows.some(c6Pass) && (!q || zq || e.rows.some(r => c6Match(r, q)))).sort((a, b) => a.p.nome.localeCompare(b.p.nome, 'it'));
@@ -12049,8 +12075,9 @@ function c6List(){
 function c6Click(e){
   const b = e.target.closest('button'); if (!b || !C6.el.contains(b)) return;
   if (b.closest('.c6-ed')){ c6EdClick(b); return; }
-  const filt = !!(C6.q || C6.tipi.size || C6.st);
+  const filt = c6Filt();
   if (b.dataset.a === 'x'){ c6Close(); return; }
+  if (b.dataset.a === 'uni'){ c6SetUni(b.dataset.u); C6.open.add(b.dataset.t); $('.c6-usel', C6.el).value = C6.uni; c6Prog(); c6List(); const h = [...C6.el.querySelectorAll('.c6-th')].find(x => x.dataset.t === b.dataset.t); if (h) h.scrollIntoView({ block: 'start' }); return; }
   if (b.dataset.v){ C6.view = b.dataset.v; for (const x of C6.el.querySelectorAll('.c6-seg button')) x.classList.toggle('on', x === b); c6List(); $('.c6-list', C6.el).scrollTop = 0; return; }
   if (b.dataset.tipo){ const k = b.dataset.tipo; if (C6.tipi.has(k)) C6.tipi.delete(k); else C6.tipi.add(k); b.classList.toggle('on', C6.tipi.has(k)); C6.shut.clear(); c6List(); return; }
   if (b.dataset.a === 'tog' || b.dataset.a === 'ztog'){
@@ -12076,7 +12103,7 @@ function c6EdRender(){
       <div class="c6-or">oppure un luogo nuovo</div>
       <label>Nome<input data-f="nome" placeholder="es. Baxter Building" autocomplete="off"></label>
       <label>Dove<input data-f="dove" placeholder="indirizzo, quartiere, città" autocomplete="off"></label>
-      <div class="c6-2"><label>Tipo<select data-f="tipo">${c6Opts('m', tipi)}</select></label><label>Zona<select data-f="zona">${c6Opts('nyc-mid', zone)}</select></label></div>
+      <div class="c6-2"><label>Tipo<select data-f="tipo">${c6Opts('m', tipi)}</select></label><label>Zona<select data-f="zona">${c6Opts(C6.uni === '616' ? 'nyc-mid' : (D.zone.find(z => z[3] === C6.uni) || ['nyc-mid'])[0], zone)}</select></label></div>
       <label>Cosa succede qui<textarea data-f="nota" rows="3"></textarea></label>
       <button class="c6-big" type="button" data-e="create">Aggiungi a questo titolo</button>`;
   } else {
@@ -12094,7 +12121,7 @@ function c6EdRender(){
       <label>Dove<input data-f="dove" value="${esc(p.dove)}" autocomplete="off"></label>
       <div class="c6-2"><label>Tipo<select data-f="tipo">${c6Opts(p.tipo, tipi)}</select></label><label>Zona<select data-f="zona">${c6Opts(p.zona, zone)}</select></label></div>
       <p class="c6-hint">Nome, dove, tipo, zona e posizione valgono in tutti i titoli in cui compare.</p>
-      ${'rmix'.includes(p.tipo) ? `<div class="c6-geo"><h4>Posizione sulla Terra</h4>${geo ? `<p><b>${esc(geo)}</b>${p.prec ? ` · ${esc(C6_PREC[p.prec] || p.prec)}` : ''}</p>` : '<p><b>Nessun punto</b></p>'}${p.fonte ? `<p class="c6-hint">${esc(p.fonte)}</p>` : ''}
+      ${'rmix'.includes(p.tipo) && c6Uni(p.zona) === '616' ? `<div class="c6-geo"><h4>Posizione sulla Terra</h4>${geo ? `<p><b>${esc(geo)}</b>${p.prec ? ` · ${esc(C6_PREC[p.prec] || p.prec)}` : ''}</p>` : '<p><b>Nessun punto</b></p>'}${p.fonte ? `<p class="c6-hint">${esc(p.fonte)}</p>` : ''}
         ${geo ? `<a class="c6-big c6-maps" href="https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(p.nome)}&z=${p.prec === 'e' ? 17 : p.prec === 'q' ? 14 : p.prec === 'c' ? 11 : 6}" target="_blank" rel="noopener">Apri in Mappe</a>` : ''}
         <label>Correggi la posizione<input data-f="ll" inputmode="decimal" placeholder="lat, lon (es. 40.7484, -73.9857) o un link di Mappe" value="${p.llFix || (p.mine && p.lat != null) ? esc(p.lat + ', ' + p.lon) : ''}" autocomplete="off"></label></div>` : ''}
       ${r && !r.added && (r.edited || r.s !== r.s0) ? '<button type="button" class="c6-reset" data-e="reset">↺ Questa voce come nel catalogo</button><br>' : ''}
@@ -12186,7 +12213,7 @@ function c6EdClick(b){
     c6Changed();
     // controllata una voce, si passa alla prossima ancora da controllare dello stesso titolo
     if (set){
-      const rows = c6Rows(ctx.t), i = rows.findIndex(x => x.k === ctx.k), nx = rows.slice(i + 1).find(x => !x.s) || rows.slice(0, i).find(x => !x.s);
+      const un = c6Uni(r.p.zona), rows = c6Rows(ctx.t).filter(x => c6Uni(x.p.zona) === un), i = rows.findIndex(x => x.k === ctx.k), nx = rows.slice(i + 1).find(x => !x.s) || rows.slice(0, i).find(x => !x.s);
       if (nx) C6.ed = { t: ctx.t, k: nx.k }; else { C6.ed = null; toast(`${ctx.t}: tutte le voci controllate`); }
     }
     c6EdRender(); return;

@@ -30,7 +30,7 @@ def km(a, b, c, d):
     return 12742 * asin(sqrt(sin((c - a) / 2) ** 2 + cos(a) * cos(c) * sin((d - b) / 2) ** 2))
 
 
-def posizioni(luoghi):
+def posizioni(luoghi, altri=()):
     """Mette in luoghi[k] lat, lon, precisione e fonte (8° campo). Restituisce le righe del rapporto."""
     gp = os.path.join(HERE, 'geo.txt')
     cache = json.load(open(os.path.join(HERE, 'geo-osm.json'), encoding='utf-8')) if os.path.exists(os.path.join(HERE, 'geo-osm.json')) else {}
@@ -85,6 +85,9 @@ def posizioni(luoghi):
     for k, v in luoghi.items():
         old = (v[4], v[5])
         if k not in out:
+            if v[2] in altri:  # un altro universo: nessun punto sulla Terra del 616
+                v.append('')
+                continue
             if v[3] in 'rmi':
                 log.append(f'senza posizione in geo.txt: {k} ({v[0]})')
             v.append('stima' if v[4] is not None else '')
@@ -121,8 +124,8 @@ def main():
             if not line or line.startswith('#'):
                 continue
             if line.startswith('Z '):
-                k, nome, area = [s.strip() for s in line[2:].split('|')]
-                zone.append([k, nome, area])
+                k, nome, area, *uni = [s.strip() for s in line[2:].split('|')]
+                zone.append([k, nome, area] + uni)  # uni: universo, se non è il 616
                 continue
             if line.startswith('== '):
                 t = line[3:].strip()
@@ -189,7 +192,7 @@ def main():
             if t[0] + '|' + v[0] in conf:
                 v.append(1)
     # posizioni (geo.txt + risultati di OpenStreetMap in geo-osm.json)
-    log = posizioni(luoghi)
+    log = posizioni(luoghi, {z[0] for z in zone if len(z) > 3})
     open(os.path.join(HERE, 'geo-log.txt'), 'w', encoding='utf-8').write('\n'.join(log) + '\n')
     # in ordine di uscita, come sulla mappa
     titoli.sort(key=lambda t: (prods[t[0]][2], t[0]))

@@ -294,7 +294,6 @@ londra | Ultron attacca Londra con la tempesta di nanobot.
 sanctum | Dopo i titoli: Strange esce dalla Dimensione Specchio e avverte Wong.
 
 == Avengers: Doomsday
-! Gran parte del film è fuori dal 616: Doomstadt in Latveria, la casa di Steve e il cannone di Terra-828; la X-Mansion e il cannone di Terra-10005; la New York della Terra-1127; la TVA, Yggdrasil e Battleworld. Qui solo i luoghi del 616.
 +excelsior | Excelsior | l'astronave dei Fantastici Quattro, arrivata da Terra-828 | mezzi | x | - | - | Thor sale a bordo e ritrova Steve.
 avengers-tower | I Fantastici Quattro, Thor e Steve incontrano gli Avengers e i Nuovi Avengers.
 peggy-casa | ? Il racconto di Steve: Loki porta via lui e Peggy prima che arrivi la TVA.
@@ -304,3 +303,17 @@ talokan | Il mare si è ritirato: qui sorge il cannone della Terra-616, poi dist
 +thor-bosco | Casa nel bosco di Thor e Love | luogo non detto | europa | m | - | - | ? Thor vive qui con Love; nel bosco invoca Odino e ne riceve la forza.
 +bob-madre | Casa della madre di Bob | luogo non detto | usa | m | - | - | Il Professor X aiuta Bob a tornare Sentry; una Haazareth li attacca.
 +ultima-incursione | L'ultima Incursione | tra la Terra-616 e la Terra-828 | spazio | s | - | - | Shang-Chi, Magneto e Sentry cercano di tenere separati i due pianeti.
++doomstadt | Doomstadt | capitale della Latveria | u828 | i | - | - | L'assalto finale: molti eroi si perdono nella nebbia nera del Dottor Destino.
++doom-torre | Torre di Doomstadt | Doomstadt, Latveria | u828 | i | - | - | Sue scopre la sala dei trofei; Thor smaschera Destino e muore; Destino sacrifica James.
++baxter-828 | Baxter Building | la casa dei Fantastici Quattro, New York | u828 | m | - | - | ? Reed e Sue parlano dei cannoni e decidono di rivolgersi a Victor.
++ebbets-828 | Ebbets Field | lo stadio dei Dodgers, Brooklyn | u828 | m | - | - | Durante la partita Reed vede due Incursioni nel cielo.
++steve-828 | Casa di Steve e Peggy | luogo non detto | u828 | m | - | - | I Fantastici Quattro ci trovano Steve, nascosto con Peggy e James.
++doom-lab | Laboratorio di Victor von Doom | luogo non detto | u828 | m | - | - | Flashback: l'arrivo di Steve e Peggy fa esplodere l'esperimento; muoiono Valeria e Malachi.
++cannone-828 | Cannone di Terra-828 | luogo non detto | u828 | i | - | - | Ant-Man ci entra e lo ferma, a costo della vita.
++x-mansion | X-Mansion | la scuola del Professor X, Westchester, Stato di New York | u10005 | m | - | - | Reed, Destino, Yelena, Sam e Shang-Chi incontrano gli X-Men.
++cannone-10005 | Cannone di Terra-10005 | luogo non detto | u10005 | i | - | - | Destino uccide Bestia qui vicino.
++x-jet | X-Jet | il jet degli X-Men | u10005 | x | - | - | La fuga dalla Terra che crolla; Nightcrawler muore a bordo.
++ny-1127 | New York della Terra-1127 | la città di Spider-Man | u1127 | m | - | - | Scena d'apertura: Spider-Man contro Deadpool e Wolverine; poi la bomba distrugge il pianeta.
++tva | TVA | fuori dal tempo | utva | d | - | - | Steve e Thor la trovano distrutta; Mobius è in realtà Haazareth Amethyst.
++yggdrasil | Yggdrasil | l'albero del Multiverso, alla Fine del Tempo | utva | d | - | - | Loki è morto: Destino gli ha preso il Cuore dei Mondi.
++battleworld | Battleworld | il pianeta nato da Terra-616 e Terra-828 | ubw | s | - | - | Il regno di God Emperor Doom; Steve combatte nelle arene; la capsula di Tony precipita.
