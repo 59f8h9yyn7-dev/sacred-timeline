@@ -100,11 +100,32 @@
   }
   async function list(dir, ref){ var r = await gh('/contents/' + dir + '?ref=' + ref); if (r.status === 404) return []; if (!r.ok){ var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } var l = await r.json(); return Array.isArray(l) ? l : []; }
   async function mapSha(ref){ var f = (await list('data', ref)).find(function(x){ return x.name === 'map.json'; }); return f ? f.sha : null; }
+  // two drawers on this device (U06). «casa»: the map as it was the last time, with its sha, to start without network.
+  // «posta»: what was saved without network; it leaves by itself as soon as there is one
+  var KM = new URL('stl-casa/map.json', location.href).href, KP = new URL('stl-posta/', location.href).href, JS = { 'Content-Type': 'application/json' };
+  async function casaPut(t, sha){ try { await (await caches.open('casa')).put(KM, new Response(t, { headers: { 'Content-Type': 'application/json', 'X-Sha': sha || '' } })); } catch (e) {} }
+  async function casaGet(){ try { var m = await (await caches.open('casa')).match(KM); return m ? { t: await m.text(), sha: m.headers.get('X-Sha') || null } : null; } catch (e) { return null; } }
+  async function postaGet(){ var o = {}; try { var c = await caches.open('posta'), ks = await c.keys(); for (var i = 0; i < ks.length; i++){ var m = await c.match(ks[i]), p = decodeURIComponent(ks[i].url.slice(KP.length)); if (m) o[p] = m.headers.get('X-Null') ? null : await m.blob(); } } catch (e) {} window.__posta = Object.keys(o).length; return o; }
+  async function postaPut(files){ var c = await caches.open('posta'); for (var p in files){ var v = files[p], b = v === null ? null : v instanceof Blob ? v : new Blob([v && v.content !== undefined ? v.content : v], { type: (v && v.contentType) || 'application/octet-stream' }); await c.put(KP + encodeURIComponent(p), new Response(b === null ? '' : b, { headers: b === null ? { 'X-Null': '1' } : { 'Content-Type': b.type || 'application/octet-stream' } })); } window.__posta = 1; }
+  async function postaDel(ps){ try { var c = await caches.open('posta'); for (var i = 0; i < ps.length; i++) await c.delete(KP + encodeURIComponent(ps[i])); } catch (e) {} window.__posta = 0; }
   async function loadMap(){
-    var head = (await dataHead(false)) || (await headOf(MB)), sha = await mapSha(head);
-    var r = await gh('/git/blobs/' + sha, { raw: true }); if (!r.ok) throw new Error('GitHub ' + r.status);
-    var t = await r.text(); JSON.parse(t); baseSha = sha; note('mappa-da-github', sha.slice(0, 7));
-    return new Response(t, { status: 200, headers: { 'Content-Type': 'application/json' } });
+    var t, sha;
+    try {
+      var got = await Promise.race([(async function(){ var head = (await dataHead(false)) || (await headOf(MB)), s = await mapSha(head), r = await gh('/git/blobs/' + s, { raw: true }); if (!r.ok){ var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } var x = await r.text(); JSON.parse(x); return [x, s]; })(), new Promise(function(_, no){ setTimeout(function(){ no(new Error('lento')); }, 12000); })]);
+      t = got[0]; sha = got[1];
+    } catch (e){
+      if (e.status === 401) throw e; var k = await casaGet(); if (!k){ baseSha = baseSha || '?'; throw e; }
+      JSON.parse(k.t); baseSha = k.sha || '?'; note('mappa-da-casa', String(e.message || e).slice(0, 40)); await postaGet(); return new Response(k.t, { status: 200, headers: JS });
+    }
+    note('mappa-da-github', sha.slice(0, 7)); baseSha = sha;
+    var po = await postaGet(), mine = po['data/map.json'];
+    if (mine){
+      var c = await casaGet(), mt = await mine.text();
+      if (c && c.sha === sha){ setTimeout(flush, 9000); return new Response(mt, { status: 200, headers: JS }); } // nobody touched it since: the one on the phone is the newest
+      // it changed elsewhere while this phone was without network: the page asks which one to keep
+      try { if (!sessionStorage.getItem('stl-pending-v1')) sessionStorage.setItem('stl-pending-v1', mt); } catch (e) {} await postaDel(Object.keys(po).filter(function(p){ return p.indexOf('img/') !== 0; })); note('posta-diversa');
+    }
+    casaPut(t, sha); return new Response(t, { status: 200, headers: JS });
   }
   async function readFile(rel){
     var brs = [DB, MB];
@@ -127,7 +148,18 @@
   };
   function b64(blob){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ var s = String(fr.result); res(s.slice(s.indexOf(',') + 1)); }; fr.onerror = function(){ rej(fr.error); }; fr.readAsDataURL(blob); }); }
   var busy = Promise.resolve();
-  function publish(files){ var p = busy.then(function(){ return publish1(files); }); busy = p.catch(function(){}); return p; }
+  function publish(files){ var p = busy.then(function(){ return publish0(files); }); busy = p.catch(function(){}); return p; }
+  async function publish0(files){
+    var old = await postaGet(), all = Object.assign({}, old, files); if (!Object.keys(all).length) return; var mp = all['data/map.json'], mt = mp ? (mp instanceof Blob ? await mp.text() : mp.content !== undefined ? mp.content : mp) : null;
+    try { if (navigator.onLine === false) throw new TypeError('senza rete'); await publish1(all); }
+    catch (e){
+      if (e && (e.code || e.status)) throw e; if (!files['data/map.json']) return; // no network: it stays on the phone
+      await postaPut(files); await casaPut(mt, baseSha); for (var p in files) if (p.indexOf('img/') === 0 && files[p]) try { var b = files[p] instanceof Blob ? files[p] : new Blob([files[p].content], { type: files[p].contentType }); await (await caches.open('run')).put(new Request(new URL(p, location.href).href), new Response(b, { headers: { 'Content-Type': b.type || 'image/jpeg' } })); } catch (e2) {} note('in-posta', Object.keys(files).length); return;
+    }
+    if (mt) await casaPut(mt, baseSha); var ks = Object.keys(old); if (ks.length){ await postaDel(ks); window.dispatchEvent(new Event('stl-posta')); }
+  }
+  function flush(){ if (tok && ok !== false && navigator.onLine !== false) postaGet().then(function(o){ if (Object.keys(o).length) publish({}).catch(function(e){ note('posta-errore', String(e.message || e).slice(0, 40)); }); }); }
+  addEventListener('online', function(){ setTimeout(flush, 1500); }); document.addEventListener('visibilitychange', function(){ if (!document.hidden && window.__posta) flush(); });
   async function publish1(files){
     try {
       var head = await dataHead(true), cur = await mapSha(head);
@@ -165,7 +197,7 @@
     var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 4000);
   }
   // is the token good? (asked once, the answer is what the page waits for)
-  var ok = null, ready = !tok ? Promise.resolve(false) : gh('').then(function(r){ if (r.status === 401 || r.status === 404){ ok = false; return false; } if (!r.ok) return false; return r.json().then(function(x){ ok = !!(x.permissions && x.permissions.push); return ok; }); }).catch(function(){ return false; });
+  var ok = null, ready = !tok ? Promise.resolve(false) : gh('').then(function(r){ if (r.status === 401 || r.status === 404){ ok = false; return false; } if (!r.ok) return false; return r.json().then(function(x){ ok = !!(x.permissions && x.permissions.push); return ok; }); }).catch(function(){ return true; }); // no network: the saves go to «posta»
   window.claude = { use: function(name){
     if (name === 'artifact') return ready.then(function(good){ return good ? { publish: publish } : null; });
     if (name === 'downloads') return Promise.resolve({ save: save });
@@ -263,7 +295,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .search{position:relative;flex:1 1 auto;max-width:440px;min-width:0}
 .search label{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--ink-3);display:flex}
 .search input{width:100%;height:36px;border-radius:999px;border:1px solid var(--rule);background:var(--hull-2);padding:0 34px 0 36px;outline:none}
-.search input:focus{border-color:var(--flare);background:#0d0b0b}
+.search input:focus{border-color:var(--flare);background:var(--hull)}
 .search input::placeholder{color:var(--ink-3)}
 .search input::-webkit-search-cancel-button,.search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 .search .clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ink-3);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center}
@@ -360,7 +392,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .insp .sub{color:var(--ink-3);font-size:12px;margin-bottom:10px}
 .insp .sec{border-top:1px solid var(--rule);padding-top:10px;margin-top:10px;display:flex;flex-direction:column;gap:8px}
 .insp .lab{font:600 11px/1 var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
-.insp textarea,.insp input[type=text],.insp input[type=number]{width:100%;border:1px solid var(--rule);background:#0b0909;border-radius:8px;padding:8px 9px;outline:none;font:13px/1.45 var(--font-map);resize:vertical}
+.insp textarea,.insp input[type=text],.insp input[type=number]{width:100%;border:1px solid var(--rule);background:var(--hull);border-radius:8px;padding:8px 9px;outline:none;font:13px/1.45 var(--font-map);resize:vertical}
 .insp textarea:focus,.insp input:focus{border-color:var(--flare)}
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
@@ -1173,7 +1205,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .undochip button{border:0;border-radius:999px;background:var(--flare);color:var(--flare-ink);font:700 13px/1 var(--font-ui);padding:9px 14px}
 @media (max-width:640px){ .undochip{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))} }
 /* ---------- H02: names already in the archive ---------- */
-.ac{margin-top:6px;border:1px solid var(--rule);border-radius:9px;background:#0f0c0d;overflow:hidden}
+.ac{margin-top:6px;border:1px solid var(--rule);border-radius:9px;background:var(--hull);overflow:hidden}
 .ac small{display:block;padding:7px 10px 5px;color:var(--ink-3);font-size:11.5px}
 .ac button{display:flex;align-items:center;gap:9px;width:100%;border:0;border-top:1px solid var(--rule);background:none;text-align:left;padding:6px 10px;color:var(--ink)}
 .ac button:hover{background:var(--hull-3)}
@@ -1306,7 +1338,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   background:radial-gradient(ellipse at 50% 40%,rgba(10,8,9,.35),rgba(0,0,0,.72));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;transition:opacity .28s ease}
 .doors[hidden]{display:none}
 .doors.on{opacity:1}
-.dr-card{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#1b1617,#100d0e);border:1px solid var(--rule);border-radius:18px;
+.dr-card{position:relative;width:min(760px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,var(--hull-2),var(--hull));border:1px solid var(--rule);border-radius:18px;
   box-shadow:0 30px 90px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.02) inset;padding:22px 22px 16px;transform:translateY(12px) scale(.985);transition:transform .38s cubic-bezier(.2,.9,.3,1)}
 .doors.on .dr-card{transform:none}
 .dr-h small,.dr-sh small{font:600 10.5px/1 var(--font-ui);letter-spacing:.24em;text-transform:uppercase;color:var(--flare)}
@@ -1315,7 +1347,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .dr-door{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:16px 14px 15px;border-radius:14px;border:1px solid var(--rule);background:var(--hull-2);
   min-height:156px;overflow:hidden;transition:transform .2s ease,border-color .2s ease,background .2s ease}
 .dr-door::before{content:"";position:absolute;right:-46px;bottom:-56px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 68%);opacity:.16;transition:opacity .25s ease}
-.dr-door:hover,.dr-door:focus-visible{transform:translateY(-2px);border-color:var(--c);background:#211c1d}
+.dr-door:hover,.dr-door:focus-visible{transform:translateY(-2px);border-color:var(--c);background:var(--hull-3)}
 .dr-door:hover::before,.dr-door:focus-visible::before{opacity:.34}
 .dr-door i{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;color:var(--c);background:rgba(255,255,255,.04);border:1px solid var(--c);
   box-shadow:0 0 18px -2px var(--c),inset 0 0 12px -4px var(--c);margin-bottom:8px}
@@ -1334,7 +1366,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .dr-wait{color:var(--ink-3);padding:24px 0;text-align:center}
 .dr-in{position:relative;display:block;margin-bottom:10px}
 .dr-in svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ink-3)}
-.dr-in input{width:100%;height:42px;border-radius:999px;border:1px solid var(--rule);background:#0d0b0b;padding:0 14px 0 40px;outline:none;font-size:16px}
+.dr-in input{width:100%;height:42px;border-radius:999px;border:1px solid var(--rule);background:var(--hull);padding:0 14px 0 40px;outline:none;font-size:16px}
 .dr-in input:focus{border-color:var(--flare)}
 .dr-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .dr-row{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;padding:8px 10px;border-radius:11px;border:1px solid transparent;background:var(--hull-2)}
@@ -1820,7 +1852,7 @@ window.TEMA = (() => {
     <div class="brand"><small>Marvel · Multiverso</small><b>Sacred Timeline</b></div>
     <div class="search" id="searchWrap">
       <label for="q"><svg class="i"><use href="#i-search"/></svg></label>
-      <input id="q" type="search" placeholder="Cerca personaggio, anno, universo…" autocomplete="off" spellcheck="false" aria-label="Cerca nella mappa">
+      <input id="q" type="search" placeholder="Cerca o chiedi qualcosa…" autocomplete="off" spellcheck="false" aria-label="Cerca nella mappa">
       <button class="clear" id="qClear" hidden aria-label="Svuota ricerca"><svg class="i"><use href="#i-close"/></svg></button>
       <div class="results" id="results" hidden></div>
     </div>
@@ -1917,7 +1949,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '25'; // same number as VERSION in sw.js and the files in app/
+const APPV = '26'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5368,7 +5400,7 @@ let art = null, dl = null, readOnly = false, canSave = false;
 let dirty = false, saving = false, saveT = 0, again = false;
 function setStatus(s, txt){
   const el = $('#status'); el.dataset.s = s;
-  $('#statusTxt').textContent = txt || ({ saved: 'Salvato', dirty: 'Da salvare', saving: 'Salvataggio…', error: 'Non salvato', idle: '', local: 'Modifiche solo in questa vista', ro: 'Sola lettura' })[s] || '';
+  $('#statusTxt').textContent = txt || ({ saved: window.__posta ? 'Salvato qui, parte con la rete' : 'Salvato', dirty: 'Da salvare', saving: 'Salvataggio…', error: 'Non salvato', idle: '', local: 'Modifiche solo in questa vista', ro: 'Sola lettura' })[s] || '';
   el.title = $('#statusTxt').textContent;
 }
 function markDirty(){
@@ -5413,6 +5445,7 @@ async function saveNow(){
   if (again || (dirty && canSave && $('#status').dataset.s === 'dirty')){ clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && dirty) saveNow(); });
+window.addEventListener('stl-posta', () => { if (!dirty) setStatus('saved'); toast('Le modifiche fatte senza rete sono salvate'); });
 let explained = false;
 function maybeExplainSaving(){
   if (explained) return; explained = true;
@@ -5423,7 +5456,7 @@ async function initCaps(){
   if (!c || typeof c.use !== 'function'){ setStatus('idle'); updateMenu(); return; }
   try { art = await c.use('artifact'); } catch { art = null; }
   canSave = !!art;
-  setStatus(canSave ? 'saved' : 'idle', canSave ? 'Salvato' : '');
+  setStatus(canSave ? 'saved' : 'idle');
   try { dl = await c.use('downloads'); } catch { dl = null; }
   try { assetsNs = await c.use('assets'); } catch { assetsNs = null; }
   updateMenu();
@@ -5458,8 +5491,9 @@ function replaceDoc(nd, msg){
   doc.items = nd.items; doc.media = { ...doc.media, ...nd.media }; doc.w = nd.w || doc.w; doc.h = nd.h || doc.h;
   if (nd.cardPhotos) doc.cardPhotos = nd.cardPhotos;
   if (nd.cardData) doc.cardData = nd.cardData;
+  for (const k of ['cardGallery', 'photoCrop', 'cat616', 'testi', 'rami']) if (nd[k]) doc[k] = nd[k];
   indexDoc(); syncAll(); commit(); rebuildCards();
-  setSel([]); afterChange(); toast(msg);
+  setSel([]); afterChange(); markDirty(); toast(msg);
 }
 
 /* ================= banner / toast / onboarding ================= */
@@ -7154,18 +7188,20 @@ function titleSearch(Q){
 const vmS = c => { const ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<span class="svm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`; };
 let scMore = false;
 function searchRun(){
-  const raw = q.value.trim();
-  $('#qClear').hidden = !raw;
+  const raw0 = q.value.trim();
+  $('#qClear').hidden = !raw0;
   if (!doc) return;
-  if (raw.length < 2 && !sfOn()){
+  if (raw0.length < 2 && !sfOn()){
     resList = []; resIdx = -1;
-    if (document.activeElement === q && CARDS) { results.innerHTML = recentHtml() + `<div class="meta sfm">Filtra per</div>` + filterBar(); results.hidden = false; }
+    if (document.activeElement === q && CARDS) { results.innerHTML = recentHtml() + (typeof sxIdle === 'function' ? sxIdle() : '') + `<div class="meta sfm">Filtra per</div>` + filterBar(); results.hidden = false; }
     else results.hidden = true;
     return;
   }
+  // a question? the archive answers (app/archivio-*.js), and the rest of the page is about who or what was asked
+  const X = CARDS && META.ready && typeof sxRead === 'function' ? sxRead(raw0) : null, raw = X ? X.ent : raw0, only = X && !raw;
   const Q = makeQ(raw.length >= 2 ? raw : '');
   // map lines, then the archive; a second, looser pass only when the first finds almost nothing
-  let ms = mapSearch(Q, raw), cs = CARDS ? cardSearch(Q) : [], ts = CARDS ? titleSearch(Q) : [];
+  let ms = only ? { out: [] } : mapSearch(Q, raw), cs = CARDS && !only ? cardSearch(Q) : [], ts = CARDS && !only ? titleSearch(Q) : [];
   if (Q.nq && Q.nc.length >= 4 && ms.out.length + cs.length + ts.length < 3){ Q.fz = true; ms = mapSearch(Q, raw); cs = CARDS ? cardSearch(Q) : []; ts = CARDS ? titleSearch(Q) : []; }
   let lines = ms.out;
   if (CARDS && sfOn()){
@@ -7177,10 +7213,10 @@ function searchRun(){
     });
   }
   resList = lines; resIdx = lines.length ? 0 : -1;
-  const egg = EGGS.has(cmp(raw));
+  const egg = EGGS.has(cmp(raw0));
   let h = '';
   if (egg) h += `<button class="res egg" data-egg="1"><span class="eg-i"><svg class="i"><use href="#i-history"/></svg></span><span class="rt"><b>Per tutto il tempo. Sempre.</b><small>Un messaggio dalla TVA</small></span></button>`;
-  h += filterBar();
+  h += X ? sxHtml(X) : filterBar();
   const nCards = cs.length, show = scMore ? 40 : (Q.nq ? 5 : 30);
   if (nCards){
     h += `<div class="rs-h"><span>Fascicoli</span><em>${nCards}</em></div>`;
@@ -7192,10 +7228,13 @@ function searchRun(){
     h += ts.slice(0, Q.nq ? 4 : 30).map(x => { const [lid, title, date] = CARDS.prods[x.pi], lg = byId.get(lid); return `<button class="res sres" data-spi="${x.pi}"><span class="lg${lg && lg.f ? '' : ' none'}">${lg && lg.f ? previewHtml(lg.f, 52, 22) : ''}</span><span class="rt"><b>${esc(title)}</b><small>${x.f ? `<i>${esc(x.f[0])}:</i> ${esc(x.f[1])}` : date < '9999' ? esc(fmtDate(date)) : 'data da annunciare'}${titleSeen(x.pi) ? ' · visto' : ''}</small></span></button>`; }).join('');
   }
   if (Q.nq){
+    const mo = typeof sxMore === 'function' && META.ready ? sxMore(Q) : ''; h += mo;
     h += `<div class="rs-h"><span>Sulla mappa</span><em>${lines.length}</em></div>`;
-    h += lines.length ? `<div class="meta">${lines.length > 80 ? 'Mostro i primi 80 · ' : ''}Invio per il prossimo${Q.fz ? ' · anche nomi simili' : ''}</div>` + lines.slice(0, 80).map((r, i) => mapResHtml(r, i, raw, Q, ms.ctxLogo)).join('') : `<div class="meta">${nCards || ts.length ? 'Nessuna riga sulla mappa con queste parole' : 'Nessun risultato'}</div>`;
-    if (SMP.ok) h += `<button class="res sask" data-sask="1"><span class="eg-i"><svg class="i"><use href="#i-spark"/></svg></span><span class="rt"><b>Chiedi all'archivio</b><small>«${esc(raw)}»: Claude risponde leggendo i tuoi fascicoli</small></span></button>`;
-  } else if (!nCards && !ts.length) h += `<div class="meta">Nessun fascicolo con questi filtri</div>`;
+    h += lines.length ? `<div class="meta">${lines.length > 80 ? 'Mostro i primi 80 · ' : ''}Invio per il prossimo${Q.fz ? ' · anche nomi simili' : ''}</div>` + lines.slice(0, 80).map((r, i) => mapResHtml(r, i, raw, Q, ms.ctxLogo)).join('') : `<div class="meta">${nCards || ts.length || mo || X ? 'Nessuna riga sulla mappa con queste parole' : 'Nessun risultato'}</div>`;
+  } else if (!nCards && !ts.length && !X) h += `<div class="meta">Nessun fascicolo con questi filtri</div>`;
+  if (raw0.length >= 2){
+    if (SMP.ok) h += `<button class="res sask" data-sask="1"><span class="eg-i"><svg class="i"><use href="#i-spark"/></svg></span><span class="rt"><b>Chiedi a Claude</b><small>«${esc(raw0)}»: risponde leggendo i tuoi fascicoli</small></span></button>`;
+  }
   results.innerHTML = h;
   results.hidden = false;
   if (egg) eggSoon();
@@ -7220,8 +7259,9 @@ results.addEventListener('click', e => { if (e.target.closest('.res[data-i],.rca
 q.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   remember(q.value.trim());
+  { const a = results.querySelector('[data-qa]:not([disabled])'); if (a){ e.preventDefault(); e.stopImmediatePropagation(); a.click(); return; } }
   // nothing on the map: the first dossier or title opens instead
-  if (!resList.length){ const f = results.querySelector('[data-sci],[data-spi]'); if (f){ e.preventDefault(); e.stopImmediatePropagation(); f.click(); } }
+  if (!resList.length){ const f = results.querySelector('[data-sci],[data-spi],[data-sxu],[data-sxk]'); if (f){ e.preventDefault(); e.stopImmediatePropagation(); f.click(); } }
 }, true);
 q.addEventListener('focus', () => { if (!q.value.trim()) setTimeout(searchRun, 0); });
 
@@ -7851,7 +7891,7 @@ async function bkRestore(p){
   if (!nd || !Array.isArray(nd.items)){ toast('Questa copia non è valida'); return; }
   const keepB = doc.backups, ids = new Set([...doc.items.map(i => i.id), ...nd.items.map(i => i.id)]);
   begin(ids, true);
-  const skip = ['rev', 'saved', 'backups', 'media'];
+  const skip = ['rev', 'saved', 'backups', 'media', 'rami', 'testi'];
   for (const k of Object.keys(doc)) if (!(k in nd) && !skip.includes(k) && k !== 'items') delete doc[k];
   for (const [k, v] of Object.entries(nd)) if (!skip.includes(k)) doc[k] = v;
   doc.media = { ...doc.media, ...(nd.media || {}) };
@@ -7914,18 +7954,17 @@ $('#mCheck').addEventListener('click', () => { $('#menu').hidden = true; openChe
 
 /* ---- L08, L09: Claude at the archive desk ---- */
 const SMP = { ok: false, fn: null, tools: false };
-$('#mAsk').hidden = true;
 HOOK.boot.push(async () => {
   try {
     const c = window.claude; if (!c || typeof c.use !== 'function') return;
     const s = await c.use('sample'); if (!s) return;
-    SMP.fn = s; SMP.ok = true; $('#mAsk').hidden = false;
+    SMP.fn = s; SMP.ok = true;
     try { const lim = await s.limits(); SMP.tools = !!(lim && lim.tools); } catch {}
   } catch {}
 });
 const SMP_ERR = { not_granted: 'Non hai dato il permesso di usare Claude da questa mappa.', sampling_disabled: 'Claude non è disponibile per questo account.', rate_limited: 'Troppe richieste in poco tempo: riprova tra un po\'.', refused: 'Claude non ha risposto a questa domanda: prova a chiederla in un altro modo.', session_expired: 'Devi accedere di nuovo a Claude.', prompt_too_large: 'La domanda è troppo lunga.', invalid_json: 'La risposta non era leggibile: riprova.' };
 const smpErr = e => SMP_ERR[e && e.code] || 'Non sono riuscito a ottenere una risposta. Riprova.';
-function smpGone(e){ if (e && /^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed)$/.test(e.code)){ SMP.ok = false; $('#mAsk').hidden = true; } }
+function smpGone(e){ if (e && /^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed)$/.test(e.code))SMP.ok = false; }
 // what the page tells Claude about a card or a title: small, plain data
 function cardBrief(c){ return { id: c.id, nome: c.n, alias: c.a || '', universo: c.us || c.u || '', interprete: c.i || '', stato: c.s || '', titoli: (c.ap || []).length }; }
 function cardFull(c){
@@ -8036,7 +8075,7 @@ function openAsk(q0){
   if (!CARDS){ loadCards().then(d => d && openAsk(q0)); return; }
   openView({ t: 'ask', k: 'tva', q: q0 || '' }, true);
 }
-$('#mAsk').addEventListener('click', () => { $('#menu').hidden = true; openAsk(''); });
+$('#mAsk').addEventListener('click', () => { $('#menu').hidden = true; q.value = ''; searchRun(); q.focus(); }); // one bar for everything: it answers questions too
 // L09: a first draft of a card, to check before saving
 HOOK.card.push((v, el) => {
   if (v.t !== 'form' || !SMP.ok || readOnly) return;
@@ -9323,14 +9362,18 @@ function startIntro(opts = {}){
   requestAnimationFrame(introFrame);
 }
 // M01: the opening can also be the Incursion (app/doomsday-*.js); the choice is in the panel «Vista»
-const APERKEY = 'stl-apertura-v1', introPref = () => store.get(APERKEY) || 'inc';
-function introInc(){
+const APERKEY = 'stl-apertura-v1', introPref = () => store.get(APERKEY) || 'alt';
+// «a turno»: once the Incursion, once the capsule
+function introTurn(a){ if (a !== 'alt') return a; const n = store.get(APERKEY + '-n') === 'cap' ? 'inc' : 'cap'; store.set(APERKEY + '-n', n); return n; }
+// «Rivedi l'intro»: the one you chose
+function introReplay(){ const a = introPref(); if (a === 'bang' || a === 'no' || reduced()) return startIntro({ doors: false }); if (P1.intro || editing) return; if (MV.on) mvInstantOff(); if (CHR.on) chrInstantOff(); closeCard(); try { closeLayP(); } catch {} $('#today').hidden = true; introInc(introTurn(a) === 'cap'); }
+function introInc(cap){
   document.body.insertAdjacentHTML('beforeend', `<div class="intro" id="intro" role="dialog" aria-label="Introduzione"><div class="in-cap" aria-live="polite"></div><button class="in-skip" type="button">Salta<svg class="i"><use href="#i-next"/></svg></button></div>`);
   const el = $('#intro'), I = P1.intro = { el, doors: false, done: false, out: false };
   el.querySelector('.in-skip').addEventListener('click', () => introEnd(true));
   el.addEventListener('keydown', e => { if (e.key === 'Escape') introEnd(true); });
   const no = e => { if (e) console.error(e); if (P1.intro === I && !I.done) introEnd(true); };
-  needApp('doomsday').then(() => I.done ? 0 : ddIncursione(I)).catch(no);
+  needApp('doomsday').then(() => I.done ? 0 : cap ? ddCapsula(I) : ddIncursione(I)).catch(no);
 }
 function introCam(I, t){
   // from close to the point where everything began, out to the whole map
@@ -9561,7 +9604,7 @@ function renderDoors(sub){
   const card = $('#drCard'); if (!card) return;
   const back = t => `<header class="dr-sh"><button class="dr-back" data-d="home" aria-label="Indietro"><svg class="i"><use href="#i-back"/></svg></button><b>${t}</b><button class="dr-x" data-d="map" aria-label="Chiudi"><svg class="i"><use href="#i-close"/></svg></button></header>`;
   if (sub === 'home'){
-    card.innerHTML = `<header class="dr-h"><small>T.V.A. · Benvenuto nel Multiverso</small><b>Da dove cominci?</b></header><div class="dr-grid">${DOORS.map(([k, t, s, c, ic]) => `<button class="dr-door" data-d="${k}" style="--c:${c}"><i><svg class="i"><use href="#${ic}"/></svg></i><b>${t}</b><span>${s}</span></button>`).join('')}</div><footer class="dr-f"><small>Puoi riaprire questa schermata dal menu <b>⋯</b></small><button class="dr-go" data-d="map">Vai alla mappa<svg class="i"><use href="#i-next"/></svg></button></footer>`;
+    card.innerHTML = `<header class="dr-h"><small>T.V.A. · Benvenuto nel Multiverso</small><b>Da dove cominci?</b></header><div class="dr-grid">${DOORS.map(([k, t, s, c, ic]) =>  `<button class="dr-door ${k}" data-d="${k}" style="--c:${c}"><i><svg class="i"><use href="#${ic}"/></svg></i><b>${t}</b><span>${s}</span></button>`).join('')}</div><footer class="dr-f"><small>Puoi riaprire questa schermata dal menu <b>⋯</b></small><button class="dr-go" data-d="map">Vai alla mappa<svg class="i"><use href="#i-next"/></svg></button></footer>`;
     return;
   }
   if (!CARDS){ card.innerHTML = back(DOORS.find(x => x[0] === sub)[1]) + `<p class="dr-wait">Apro l’archivio…</p>`; return; }
@@ -9622,6 +9665,7 @@ function doorsClick(e){
   if (k === 'map') return closeDoors();
   if (k === 'home') return renderDoors('home');
   if (k === 'new') return closeDoors(() => startTour());
+  if (k === 'doom') return closeDoors(() => dmTour());
   if (k === 'multi') return closeDoors(() => mvEnter());
   if (k === 'char' || k === 'soon') return renderDoors(k);
   if (b.dataset.c != null){ const ci = +b.dataset.c; return closeDoors(() => startPath(ci)); }
@@ -9663,19 +9707,19 @@ function goProd(pi){
 FXH.push((c, d, X, Y) => { if (!P1.glow || !META.ready) return false; drawBranchGlow(c, d, X, Y, P1.glow); return false; });
 
 /* ---------- the guided tour ---------- */
-async function startTour(){
+async function startTour(mk, cls){ // mk: another tour's steps (Doom's, app/archivio-*.js)
   if (editing) return;
   if (MV.on) mvInstantOff();
   if (CHR.on) chrInstantOff();
   await loadCards(); if (!CARDS) return;
   if (!META.ready) computeMeta();
-  const steps = tourSteps(); if (!steps.length) return;
+  const steps = (typeof mk === 'function' ? mk : tourSteps)(); if (!steps.length) return;
   closeCard(); clearPath(); $('#today').hidden = true; $('#onboard').hidden = true;
-  document.body.insertAdjacentHTML('beforeend', `<div class="tour" id="tour" role="dialog" aria-modal="true" aria-label="Giro guidato"><div class="tour-hole" id="tourHole"></div><div class="tour-card" id="tourCard"></div></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="tour${cls ? ' ' + cls : ''}" id="tour" role="dialog" aria-modal="true" aria-label="Giro guidato"><div class="tour-hole" id="tourHole"></div><div class="tour-card" id="tourCard"></div></div>`);
   P1.tour = { steps, i: -1 }; hideHint();
   $('#tour').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.t === 'next') tourGo(P1.tour.i + 1); else if (b.dataset.t === 'prev') tourGo(P1.tour.i - 1); else if (b.dataset.t === 'x') endTour();
+    if (b.dataset.t === 'next'){ const s = P1.tour.steps[P1.tour.i]; if (s.act) s.act(); tourGo(P1.tour.i + 1); } else if (b.dataset.t === 'prev') tourGo(P1.tour.i - 1); else if (b.dataset.t === 'x') endTour();
   });
   $('#tour').addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); else if (e.key === 'ArrowRight') tourGo(P1.tour.i + 1); else if (e.key === 'ArrowLeft') tourGo(P1.tour.i - 1); });
   $('#tour').addEventListener('wheel', e => e.preventDefault(), { passive: false });
@@ -9727,7 +9771,7 @@ function tourGo(i){
   if (s.world) flyTo(fitBox(s.world, 0.14, s.maxZ || 1), 750);
   else if (s.fit) flyTo(fitBox(contentBox(), 0.02), 750);
   const last = i === T.steps.length - 1;
-  $('#tourCard').innerHTML = `<div class="tc-top"><span class="tc-n">${i + 1} / ${T.steps.length}</span><button data-t="x" aria-label="Esci dal giro"><svg class="i"><use href="#i-close"/></svg></button></div><b class="tc-t">${s.t}</b><p class="tc-s">${s.s}</p><div class="tc-b">${i ? '<button class="btn" data-t="prev">Indietro</button>' : '<span></span>'}<button class="btn primary" data-t="next">${last ? 'Inizia' : 'Avanti'}</button></div>`;
+  $('#tourCard').innerHTML = `<div class="tc-top"><span class="tc-n">${i + 1} / ${T.steps.length}</span><button data-t="x" aria-label="Esci dal giro"><svg class="i"><use href="#i-close"/></svg></button></div><b class="tc-t">${s.t}</b><p class="tc-s">${s.s}</p><div class="tc-b">${i ? '<button class="btn" data-t="prev">Indietro</button>' : '<span></span>'}<button class="btn primary" data-t="next">${s.next || (last ? 'Inizia' : 'Avanti')}</button></div>`; if (s.on) s.on($('#tourCard'));
   setTimeout(() => { try { $('#tourCard [data-t="next"]').focus({ preventScroll: true }); } catch {} }, 50);
   tourLayout(); schedule();
 }
@@ -9917,7 +9961,7 @@ $('#p1Hint').addEventListener('click', e => { if (e.target.closest('button')) hi
 $('#menu').insertAdjacentHTML('afterbegin', `<button id="mDoors"><svg class="i"><use href="#i-orbit"/></svg>Da dove comincio</button><button id="mTour"><svg class="i"><use href="#i-compass"/></svg>Giro guidato</button><button id="mIntro"><svg class="i"><use href="#i-play"/></svg>Rivedi l’intro</button><hr>`);
 $('#mDoors').addEventListener('click', () => { $('#menu').hidden = true; openDoors(); });
 $('#mTour').addEventListener('click', () => { $('#menu').hidden = true; startTour(); });
-$('#mIntro').addEventListener('click', () => { $('#menu').hidden = true; if (editing){ toast('Esci da Modifica per rivedere l’intro'); return; } startIntro({ doors: false }); });
+$('#mIntro').addEventListener('click', () => { $('#menu').hidden = true; if (editing){ toast('Esci da Modifica per rivedere l’intro'); return; } introReplay(); });
 $('#help').insertAdjacentHTML('afterbegin', `<h3>Leggere la mappa</h3><dl class="hl-leg">
   <dt><i class="hl-sl"></i>Linea bianca</dt><dd>la Sacred Timeline: l’universo <b>616</b> del Marvel Cinematic Universe</dd>
   <dt><i class="hl-num">616</i>Numeri</dt><dd>il codice dell’universo di ogni ramo (per esempio 41578 sono gli X-Men della Fox)</dd>
@@ -9928,7 +9972,7 @@ $('#help').insertAdjacentHTML('afterbegin', `<h3>Leggere la mappa</h3><dl class=
   <dt><i class="hl-z">⟷</i>Tre viste</dt><dd><b>Uscita</b> (la mappa), <b>Cronologia</b> (anno in cui è ambientata la storia), <b>Multiverso</b> (ogni universo un sistema solare: la stella cresce con il ramo, i titoli sono pianeti, le stagioni lune, i ponti di luce sono personaggi condivisi)</dd>
   <dt><i class="hl-z">±</i>Zoom</dt><dd>da lontano i numeri degli universi, più vicino i protagonisti, da vicino tutti i nomi</dd>
 </dl><div class="hl-act"><button class="btn" data-h="tour"><svg class="i"><use href="#i-compass"/></svg>Giro guidato</button><button class="btn" data-h="doors"><svg class="i"><use href="#i-orbit"/></svg>Da dove comincio</button><button class="btn" data-h="intro"><svg class="i"><use href="#i-play"/></svg>Rivedi l’intro</button></div>`);
-$('#help').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; $('#help').hidden = true; const k = b.dataset.h; if (k === 'tour') startTour(); else if (k === 'doors') openDoors(); else if (k === 'intro' && !editing) startIntro({ doors: false }); });
+$('#help').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; $('#help').hidden = true; const k = b.dataset.h; if (k === 'tour') startTour(); else if (k === 'doors') openDoors(); else if (k === 'intro' && !editing) introReplay(); });
 
 /* ---------- every fresh start of the app: the opening plays (the doors only on the first visit) ---------- */
 (() => {
@@ -9942,7 +9986,7 @@ $('#help').addEventListener('click', e => { const b = e.target.closest('[data-h]
   if (window.__bbHold) skip = true;
   const first = !store.get(INTROKEY);
   if (skip) return;
-  if (!first){ const a = introPref(); if (a === 'no') return; if (a === 'inc' && !reduced()) introInc(); else startIntro({ doors: false }); return; }
+  if (!first){ const a = introPref(); if (a === 'no') return; if (a !== 'bang' && !reduced()) introInc(introTurn(a) === 'cap'); else startIntro({ doors: false }); return; }
   if (reduced()){
     store.set(INTROKEY, '1'); P1.pending = true;
     const wait = () => { if (revealed) openDoors(); else setTimeout(wait, 300); };
@@ -10012,7 +10056,7 @@ async function boot(){
 }
 window.__probe = () => { const o = {}; try { if (M3.R){ const i = M3.R.info; o.gl = [i.memory.geometries, i.memory.textures, i.programs ? i.programs.length : 0, i.render.calls, i.render.triangles]; } } catch (e) {} try { o.pit = [renderer.mode, renderer.pendingSince == null ? null : Math.round((performance.now() - renderer.pendingSince) / 1000), frameMiss, tiles.size]; } catch (e) {} try { o.img = S.src ? S.src.size : undefined; } catch (e) {} return o; };
 (window.__bbHold || Promise.resolve()).then(() => { BB('avvio'); boot(); });
-needApp('doomsday').catch(() => {}); // the lever, the themes' extras, the trophy room… drawn over the map
+needApp('doomsday').catch(() => {}).then(() => needApp('archivio')).catch(() => {}); // the lever, the themes' extras, the trophy room… drawn over the map
 </script>
 
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}</script>

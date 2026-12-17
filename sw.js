@@ -1,7 +1,7 @@
 // Sacred Timeline — offline cache. Cambiare VERSION a ogni aggiornamento dell'app.
-const VERSION = 'v25';
+const VERSION = 'v26';
 const CORE = `core-${VERSION}`, RUN = 'run';
-const PRE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.module.min.js', `app/mondi-${VERSION.slice(1)}.js`, `app/doomsday-${VERSION.slice(1)}.js`, `app/ddmondi-${VERSION.slice(1)}.js`, `app/terre-${VERSION.slice(1)}.js`, 'app/terra-v1.webp', 'app/notte-v1.webp', 'th/mini.webp', 'th/mini2.webp', 'th/mini3.webp', 'data/map.json', 'data/chrono.json', 'data/cards.json', 'sky/sky.json', 'icons/marvel-192.png', 'data/world/index.json', 'data/luoghi616.json', 'data/catalogo616.json'];
+const PRE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.module.min.js', `app/mondi-${VERSION.slice(1)}.js`, `app/doomsday-${VERSION.slice(1)}.js`, `app/ddmondi-${VERSION.slice(1)}.js`, `app/terre-${VERSION.slice(1)}.js`, `app/archivio-${VERSION.slice(1)}.js`, 'app/terra-v1.webp', 'app/notte-v1.webp', 'th/mini.webp', 'th/mini2.webp', 'th/mini3.webp', 'data/map.json', 'data/chrono.json', 'data/cards.json', 'data/testimoni.json', 'data/offline.json', 'sky/sky.json', 'icons/marvel-192.png', 'data/world/index.json', 'data/luoghi616.json', 'data/catalogo616.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CORE).then(c => Promise.all(PRE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('core-') && k !== CORE).map(k => caches.delete(k)))).then(() => caches.open(RUN)).then(c => c.keys().then(ks => Promise.all(ks.filter(k => /\/app\/\w+-\d+\.js$/.test(new URL(k.url).pathname) && !k.url.endsWith(`-${VERSION.slice(1)}.js`)).map(k => c.delete(k))))).then(() => self.clients.claim())); });
 const fresh = (req, ms) => new Promise((ok, no) => { const t = setTimeout(() => no('timeout'), ms); fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); no(e); }); });
@@ -16,7 +16,16 @@ self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.hostname === 'tiles.openfreemap.org' && u.pathname.endsWith('.pbf')){
-    e.respondWith(caches.open(TILES).then(c => c.match(r).then(m => m || fetch(r).then(res => { if (res.ok){ c.put(r, res.clone()); if (Math.random() < 0.02) trimTiles(c, u); } return res; }))));
+    if (r.redirect === 'error') return; // è il segno di «Tutto senza rete», che la scarica e la mette da parte da solo
+    // prima le città scaricate (cache «viaggio», senza la settimana nell'indirizzo), poi quelle già viste, poi la rete
+    const zxy = u.pathname.split('/').slice(-3).join('/').replace(/\.pbf$/, '');
+    e.respondWith(caches.match(new URL('stl-viaggio/' + zxy, self.registration.scope).href, { cacheName: 'viaggio' }).then(v => v || caches.open(TILES).then(c => c.match(r).then(m => m || fetch(r).then(res => { if (res.ok){ c.put(r, res.clone()); if (Math.random() < 0.02) trimTiles(c, u); } return res; })))));
+    return;
+  }
+  // i caratteri di Google: la copia salvata subito, e intanto si rinnova
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com'){
+    const q = new Request(r.url, { mode: 'cors', credentials: 'omit' });
+    e.respondWith(caches.open('font').then(c => c.match(r.url, { ignoreVary: true }).then(m => { const net = fetch(q).then(res => { if (res.ok) c.put(r.url, res.clone()); return res; }); if (m){ net.catch(() => {}); return m; } return net.catch(() => fetch(r)); })));
     return;
   }
   if (u.origin !== location.origin) return;

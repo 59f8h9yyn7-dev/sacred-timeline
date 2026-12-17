@@ -4,12 +4,13 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 
 ## Com'è fatta
 - `index.html`: la mappa, i fascicoli, la ricerca, le aperture (~10.000 righe). Non è chiuso in una funzione: i file di `app/` sono script classici e usano le stesse variabili.
-- `app/mondi-<n>.js`: multiverso 3D (91), Mondo 616 (92, 94, 95) e catalogo (93); arriva con `needMondi()` (5 s dopo la mappa, o subito se serve). `app/doomsday-<n>.js`: tutto ciò che riguarda Avengers: Doomsday, con `needApp('doomsday')`; `app/ddmondi-<n>.js`: la parte Doomsday del multiverso 3D e del Mondo 616; `app/terre-<n>.js`: le altre Terre (828, 838, 10005, 41578), dopo gli altri due. `<n>` = `APPV` in index.html = `VERSION` in sw.js: lo tiene in pari `tools/pubblica.py`.
+- `app/mondi-<n>.js`: multiverso 3D (91), Mondo 616 (92, 94, 95) e catalogo (93); arriva con `needMondi()` (5 s dopo la mappa, o subito se serve). `app/doomsday-<n>.js`: tutto ciò che riguarda Avengers: Doomsday, con `needApp('doomsday')`; `app/ddmondi-<n>.js`: la parte Doomsday del multiverso 3D e del Mondo 616; `app/terre-<n>.js`: le altre Terre (828, 838, 10005, 41578), dopo gli altri due; `app/archivio-<n>.js`: subito dopo `doomsday`, la ricerca che risponde, le testimonianze, il giro con Destino, lo scarico senza rete e i rami What If. `<n>` = `APPV` in index.html = `VERSION` in sw.js: lo tiene in pari `tools/pubblica.py`.
 - three.js 0.160 in `vendor/three.module.min.js`, caricato solo per il 3D.
 - `data/map.json`: la mappa (items `img`/`line`/`text` con id `e###`, gruppi `g###`), più `cardData` (modifiche fatte dall'utente ai fascicoli), `cardPhotos`, `backups`, `rev`, `saved`.
 - `data/cards.json`: archivio fascicoli. `cards[]` (non riordinare: gli indici sono riferimenti, i nuovi vanno in coda), `idx[textId] = [[riga, indiceCard], ...]`, `prods` (titoli), `pm`. Apparizioni `ap = [prodIdx, textId, riga, tipo, nota]`, tipi f/n/c/i/m/a/r.
 - `data/chrono.json`: posizioni in modalità Cronologia (`pos[id]`).
-- Con il token, l'app legge e salva `map.json` sul ramo **`dati`** via API GitHub; senza token legge `main`. `cards.json`, `chrono.json` e il codice arrivano da GitHub Pages (`main`). Le foto salvate dall'app finiscono in `img/` su `dati`.
+- `data/testimoni.json`: `t[idFascicolo] = [idTestimone, dove, testo, cosa controllare?]`. `data/offline.json`: elenco dei file con il peso, scritto da `tools/pubblica.py`.
+- Con il token, l'app legge e salva `map.json` sul ramo **`dati`** via API GitHub; senza token legge `main`. Senza rete parte dalla copia in cache `casa` (con lo sha) e i salvataggi vanno nella cache `posta`, che parte da sola quando torna la rete; se intanto la mappa è cambiata altrove chiede quale tenere (stesso avviso di «Ci sono modifiche che non avevo finito di salvare»). `cards.json`, `chrono.json` e il codice arrivano da GitHub Pages (`main`). Le foto salvate dall'app finiscono in `img/` su `dati`.
 
 ## Come pubblicare
 - Lavorare sul ramo `dati` (aggiornato da `origin/dati`: l'utente salva spesso dall'app), commit, poi `git push origin HEAD:dati` e `git push origin HEAD:main` (main è sempre antenato di dati).
@@ -23,13 +24,17 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 
 ## Doomsday (dicembre 2026)
 Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doomsday» (`1f3f6e53-a245-4df1-947a-f732d48e7b85`, raccolta `scelte`): 38 scelte il 17/12/2026.
-- Fatte (v23): M01 O02 O03 O04 O06 O08 P03 Q01 Q02 Q03 Q05 Q08 Q09 T01 T02 T03 T05 U04 U07 U08. (v24): N03 N04 P01 P02 P05 P07 S04. (v25): S01 S02 S03 S05 U01.
-- Da fare: M04 M06 Q04 U05 U06 V04.
+- Fatte (v23): M01 O02 O03 O04 O06 O08 P03 Q01 Q02 Q03 Q05 Q08 Q09 T01 T02 T03 T05 U04 U07 U08. (v24): N03 N04 P01 P02 P05 P07 S04. (v25): S01 S02 S03 S05 U01. (v26): M04 M06 Q04 U05 U06 V04. **Tutte e 38 fatte.**
 - La leva (`DD.x` 0 = prima, 1 = dopo; `ddSet`, salvata in `stl-doomsday-v1`) comanda mappa, albero (filtro CSS `--ddf`), fascicoli; chi è caduto / prigioniero / su Battleworld lo dice `ddFateOf` leggendo stato e nota di Doomsday nei fascicoli. `HOOK.leva` avvisa gli altri pezzi.
 - Temi (`window.TEMA`, in testa a index.html; `stl-tema-v1`: anno, destino, oro, classico): variabili CSS + `TEMA.acc` (l'arancione della mappa diventa l'accento, i dati restano `#ed732e`) + `TEMA.day` (cielo chiaro, anche nel pittore). Nel CSS usare `var(--flare)`, `rgb(var(--fl) / a)`, `rgb(var(--hu) / a)`; in canvas `acc(colore)` e `accA(alpha)`.
-- Apertura: `stl-apertura-v1` = inc (predefinita), bang, no. `?nointro` la salta nelle prove.
+- Apertura: `stl-apertura-v1` = alt (predefinita: una volta l'Incursione, una volta la capsula), inc, cap, bang, no. La capsula è `ddCapsula` in `app/doomsday-<n>.js` (nelle prove fermare `P1.intro.raf`, mettere `P1.intro.S.stop` e avanzare con `P1.intro.step(dt)`). `?nointro` la salta nelle prove.
 - Stanze a tutto schermo: `ddPlay('vetro' | 'bw' | 'stark' | 'lente' | 'cielo' | 'mare')`; nelle prove fermare `DP.raf` e usare `ddDraw(DP, dt)`. `cielo` (S04) mette l'altra Terra sopra New York e la mostra nella direzione vera da dove sei (bussola e posizione solo se si tocca il pulsante).
 - Gesti sulla mappa piatta, tutti nello stesso ascoltatore di `app/doomsday-<n>.js` («fingers on the rope…»): cerchio col dito = portale (`PT`, `ptLoop` riconosce il cerchio, `ptOpen`, `ptEnter` → `w6Open`); tocco lungo sulla targhetta o sul ramo di un universo = piega (`FO`, `foStart`, stati wait/fold/touch/pass/out; il foglio è una `renderer.region`), poi resta un filo (`FO.th`, `foBack`) che riporta indietro.
+- Domande (`qaAsk(testo)` in `app/archivio-<n>.js`): regole in italiano su fascicoli, titoli, catalogo e universi, senza rete; ogni risposta è `{t, x, g, b}` con `g` = dove vola la mappa (`qaGo`). Provare con `qaAsk('dove muore Scott?')` nella console. Claude resta un'aggiunta solo dove `SMP.ok`.
+- Testimonianze: si vedono nella sezione «Rapporto» con la leva giù; conferme e correzioni in `doc.testi[id] = {ok, t?}`. Riportate le correzioni in `testimoni.json`, toglierle da `doc.testi`.
+- Giro con Destino: `dmTour()` usa il giro normale (`startTour(passi, 'dst')`); un passo può avere `act`, `next`, `on`. Le battute sono originali.
+- Senza rete: `vgOpen()`; immagini nella cache `run`, città nella cache `viaggio` (chiave `stl-viaggio/z/x/y`, senza la settimana), caratteri in `font`. Le richieste di tasselli con `redirect: 'error'` saltano il service worker.
+- Rami What If dell'utente: `doc.rami[] = {id, an: logo da cui si stacca, ox, x, dx, dy, c, t, d, ch: [idFascicolo o '=nome']}`; gesto: tieni premuta la linea 616 (o pizzicala) e tira. La potatura della TVA è solo in `stl-rami-v1` sul telefono: non cancella mai niente, e con la leva giù non arriva.
 - `app/ddmondi-<n>.js` (stato `IW`, arriva insieme a `mondi`): Cuore dei Mondi nel tronco (strapparlo = `ddSet(1)`, rimetterlo = `ddSet(0)`), «Riavvolgi le Incursioni» (`iwOpen`, `IW.w` 0–1, ordine in `IW.t`), detriti = personaggi degli universi distrutti (`DEAD_UNI`), l'altra Terra nel cielo del 616 e dell'828 con la caduta (`iwOther`, `iwFall`), cielo rosso del Mondo 616. Si aggancia a `M3_PRE`, `M3_POST`, `M3_BUILT`, `M3_TAP`, `G6_PRE`, `G6_BUILT` in `app/mondi-<n>.js`; l'albero muore con `uDead`, ogni sistema con `o.dk`.
 
 ## Provare in locale

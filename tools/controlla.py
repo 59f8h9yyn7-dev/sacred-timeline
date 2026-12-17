@@ -55,6 +55,11 @@ if C and K:
     for t in K['titoli']:
         for v in t[2]:
             if v[0] not in K['luoghi']: no('Catalogo · ' + t[0], f'il luogo «{v[0]}» non esiste')
+T = leggi('data/testimoni.json')
+if C and T: # i rapporti con un testimone (Q04)
+    for k, v in T['t'].items():
+        for x in (k, v[0]):
+            if x not in ids: no('testimoni.json', f'il fascicolo «{x}» non esiste')
 # il codice: numeri di versione in pari, file presenti, niente errori di scrittura
 idx, sw = open('index.html', encoding='utf8').read(), open('sw.js', encoding='utf8').read()
 v1, v2 = re.search(r"const APPV = '(\d+)'", idx), re.search(r"const VERSION = 'v(\d+)'", sw)
