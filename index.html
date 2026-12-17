@@ -1917,7 +1917,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '24'; // same number as VERSION in sw.js and the files in app/
+const APPV = '25'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1946,7 +1946,7 @@ const needApp = n => APPS[n] || (APPS[n] = new Promise((ok, no) => {
   s.onload = () => ok(true); s.onerror = () => { delete APPS[n]; s.remove(); no(new Error('app/' + n)); };
   document.head.appendChild(s);
 }));
-const needMondi = () => needApp('mondi').then(() => Promise.all([needApp('doomsday'), needApp('ddmondi')]).catch(() => {}));
+const needMondi = () => needApp('mondi').then(() => Promise.all([needApp('doomsday'), needApp('ddmondi')]).then(() => needApp('terre')).catch(() => {}));
 const hook = (k, ...a) => { for (const f of HOOK[k]) { try { f(...a); } catch (e) { console.error(e); } } };
 let frameMiss = -1;
 
@@ -9210,6 +9210,7 @@ function mvSelect0(s, fly){
   $('#mvP').hidden = false;
   if (!s.isSL) needMondi().then(() => c6Load()).then(() => {
     if (MV.sel !== s || $('#mvP .c6-go')) return;
+    if (w6Has(U.uc)) $('#mvP .mvp-a').insertAdjacentHTML('beforeend', `<button class="btn w6-go" data-a="wu" data-un="${esc(U.uc)}"><svg class="i"><use href="#i-globe"/></svg>Mondo ${esc(U.uc)} · la Terra</button>`);
     const n = C6.data.titoli.reduce((a, T) => a + c6Rows(T[0]).filter(r => r.s !== -1 && c6Uni(r.p.zona) === U.uc).length, 0); if (!n) return;
     $('#mvP .mvp-a').insertAdjacentHTML('beforeend', `<button class="btn c6-go" data-a="c6u" data-un="${esc(U.uc)}"><svg class="i"><use href="#i-list"/></svg>Luoghi · ${esc(c6UniName(U.uc))}</button>`);
   }).catch(() => {});
@@ -9219,6 +9220,7 @@ $('#mvP').addEventListener('click', e => {
   const s = MV.sel;
   if (b.dataset.a === 'x'){ MV.sel = null; $('#mvP').hidden = true; return; }
   if (b.dataset.a === 'w616'){ needMondi().then(() => w6Open(), appMiss); return; }
+  if (b.dataset.a === 'wu'){ needMondi().then(() => w6Open({ u: b.dataset.un }), appMiss); return; }
   if (b.dataset.a === 'c616'){ needMondi().then(() => c6Open(), appMiss); return; }
   if (b.dataset.a === 'c6u'){ needMondi().then(() => c6Open('', b.dataset.un), appMiss); return; }
   if (b.dataset.p != null){ openTitle(+b.dataset.p, true); return; }

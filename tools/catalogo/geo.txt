@@ -395,3 +395,46 @@ atlantico-vibranio | ll | 25.0,-40.0 | r | Oceano Atlantico, punto non detto
 talokan | ll | 21.0,-86.0 | r | sotto il mare al largo dello Yucatán, punto non detto
 raft | ll | 56.5,3.0 | r | il film non dice dove: probabilmente il Mare del Nord (dal tempo, e Tony ci arriva dalla Germania)
 anvil | - | sede non detta
+
+# ---------- altre Terre ----------
+baxter-828 | ll | 40.752447,-73.979171 | q | nei fumetti è tra la 42ª Strada e Madison Avenue; il film non dà l'indirizzo
+excelsior-rampa | ll | 40.74905,-73.96745 | q | sull'East River, accanto al Baxter Building; punto stimato
+times-sq-828 | ll | 40.75701,-73.985972 | e | Times Square
+yancy-828 | ll | 40.71852,-73.98815 | q | Delancey Street, la via vera a cui si ispira
+ebbets-828 | ll | 40.66505,-73.95805 | q | dove sorgeva il vero Ebbets Field, Bedford Avenue
+doomstadt | ll | 45.2400,21.9800 | c | nel Banato, dove i fumetti mettono la Latveria; il film non dà il punto
+doom-torre | ll | 45.2438,21.9800 | q | sopra Doomstadt; posizione ipotetica
+subterranea | - | sotto New York, ingresso non detto
+future-foundation | - | il film non dice dove
+steve-828 | - | il film non dice dove
+doom-lab | - | il film non dice dove
+cannone-828 | - | il film non dice dove
+sanctum-838 | ll | 40.72905,-74.0003 | e | 177A Bleecker Street, come nel 616
+ny-838 | ll | 40.75800,-73.98000 | q | Manhattan, strada non detta
+memory-lane | - | New York, strada non detta
+illuminati-838 | - | il film non dice dove
+wanda-838 | - | il film non dice dove
+x-mansion | ll | 41.3346,-73.5968 | q | 1407 Graymalkin Lane, Salem Center (inventata): qui North Salem, Westchester
+cannone-10005 | - | il film non dice dove
+sister-margaret | - | città non detta
+ajax-lab | - | luogo non detto
+dp-autostrada | - | città non detta
+dp-rottami | - | luogo non detto
+wade-vanessa | - | città non detta
+essex-house | - | luogo non detto
+icebox | - | luogo non detto
+drivemax | - | città non detta
+wade-al | - | città non detta
+logan-tomba | ll | 48.4,-100.5 | r | Nord Dakota, punto non detto
+x-mansion-41578 | ll | 41.3346,-73.5968 | q | 1407 Graymalkin Lane, Salem Center (inventata): qui North Salem, Westchester
+meridian | ll | 32.3643,-88.7037 | c | Meridian, Mississippi
+laughlin-city | ll | 57.5,-115.0 | r | Alberta settentrionale, città inventata
+westchester-staz | - | stazione non detta
+liberta-41578 | ll | 40.689253,-74.044548 | e | Liberty Island
+casa-bianca-41578 | ll | 38.897639,-77.036552 | e | 1600 Pennsylvania Avenue
+drake-casa | ll | 42.3601,-71.0589 | c | Boston, indirizzo non detto
+alkali-lake | ll | 51.2,-115.2 | r | Montagne Rocciose canadesi, punto non detto
+jean-casa | - | luogo non detto
+golden-gate-41578 | ll | 37.8199,-122.4783 | e | Golden Gate Bridge
+alcatraz-41578 | ll | 37.8267,-122.4230 | e | isola di Alcatraz
+ny-1127 | - | un'altra New York: la sua Terra non è ancora in 3D

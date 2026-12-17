@@ -1,0 +1,8 @@
+# Lo stesso posto su Terre diverse: una riga per gruppo, chiavi separate da spazi. Nell'app la scheda di un luogo porta al gemello.
+# I luoghi che stanno nello stesso punto (entro 60 m) sono gemelli senza scriverli qui.
+avengers-tower baxter-828
+sanctum sanctum-838
+times-sq times-sq-828 ny-838
+statua-liberta liberta-41578
+casa-bianca casa-bianca-41578
+x-mansion x-mansion-41578

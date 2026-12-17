@@ -979,6 +979,10 @@ stage.insertAdjacentHTML('beforeend', '<div class="m3stick" id="m3stick" aria-la
    ricerca (luoghi, titoli, città). Sezione G6 (94-g616): camera, globo, gesti e schede. ================= */
 const W6 = { on: false, busy: false, T: null, mode: 'globe', idx: null, places: null, R: null, cv: null, el: null, raf: 0, t0: performance.now(), lastF: 0, slow: 0, slowT: 0, ft: 0.016, sz: null,
   dirty: 3, chipT: 0, signT: 0, place: null, nb: { cur: null, cand: null, ct: 0, at: 0 }, z3k: null, cmap: null };
+// the Earths: the same real map, each with its own places, colours and light; the others are in app/terre-<n>.js
+const W6_WORLDS = { 616: { uc: '616', nome: 'Terra-616', sty: 0 } };
+W6.uni = '616';
+const w6U = () => W6_WORLDS[W6.uni] || W6_WORLDS[616], w6Has = u => !!W6_WORLDS[u];
 const w6Hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 const w6Ang = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 // a ring with its walls facing out: clockwise when x goes right and z goes up on paper
@@ -1221,7 +1225,7 @@ function w6Renderer(){
   const R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: COARSE ? 'default' : 'high-performance' });
   R.setClearColor(0x05070c, 1); R.autoClear = true;
   W6.R = R; W6.cv = cv; W6.sz = null;
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); BB('mondo616-gl-perso'); if (W6.on){ w6Close(); toast('Il Mondo 616 si è interrotto: ti riporto al multiverso'); } });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (W6.cv !== cv) return; BB('mondo616-gl-perso'); if (W6.on){ w6Close(); toast('Il Mondo 616 si è interrotto: ti riporto al multiverso'); } });
   g6Input(cv);
 }
 function w6Release(){
@@ -1284,11 +1288,11 @@ function w6Dom(){
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'click', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation());
   el.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
   $('.w6-back', el).addEventListener('click', () => { if (!W6.busy) w6Close(); });
-  $('.m6-cat', el).addEventListener('click', () => c6Open());
+  $('.m6-cat', el).addEventListener('click', () => c6Open(undefined, W6.uni));
   $('.g6-comp', el).addEventListener('click', () => g6North());
   $('.m6-3d', el).addEventListener('click', () => g6Toggle3d());
   $('.m6-me', el).addEventListener('click', () => g6Me());
-  $('.g6-np', el).addEventListener('click', () => c6Open('np'));
+  $('.g6-np', el).addEventListener('click', () => c6Open('np', W6.uni));
   $('.g6-ov', el).addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
     if (b._c) g6Pick(b._c); else if (b._drop) g6DropSheet(b._drop);
@@ -1309,6 +1313,7 @@ async function w6Open(opt){
     W6.T = T;
     w6Prog(0.08, 'Apro il catalogo dei luoghi…');
     await Promise.all([w6Index(true), c6Load().catch(() => {})]);
+    { const u = opt && opt.u || (opt && opt.k && C6.data && c6Place(opt.k) ? c6Uni(c6Place(opt.k).zona) : '616'), v = w6Has(u) ? u : '616'; if (v !== W6.uni){ W6.uni = v; G6.seen = false; } w6Name(); }
     w6Renderer(); m6Start();
     W6.on = true; W6.lastF = 0;
     W6.busy = false;
@@ -1320,6 +1325,7 @@ async function w6Open(opt){
     toast(e && e.message === 'webgl' ? 'Per il Mondo 616 serve la grafica 3D, che qui non è disponibile' : 'Non riesco ad aprire il Mondo 616 adesso');
   } finally { W6.busy = false; }
 }
+function w6Name(){ const el = W6.el, U = w6U(); if (!el) return; $('.w6-t small', el).textContent = U.nome; $('.w6-load b', el).textContent = U.nome; el.dataset.u = U.uc; $('.m6-q input', el).placeholder = 'Cerca luoghi, titoli, città'; }
 function w6Fade(on){ const f = W6.el && $('.w6-fade', W6.el); if (f) f.classList.toggle('on', !!on); return new Promise(r => setTimeout(r, on ? 260 : 0)); }
 function w6Close(){
   W6.on = false; if (W6.raf) cancelAnimationFrame(W6.raf); W6.raf = 0;
@@ -1428,6 +1434,7 @@ function m6Clip(r, lo, hi){
 }
 // a square of the map painted: m = { z, x, y (the square), dz, dx, dy (the tile with the data), px, lat }
 function m6Raster(ctx, d, m){
+  const pal = m.pal, K = c => (pal && pal[c]) || c; // m.pal: the colours of another Earth, by the 616's
   const PX = m.px, s = m.z - m.dz, S = Math.pow(2, s), L = d.L, Z = m.z;
   const mpp = 40075016.686 * Math.cos(m.lat * Math.PI / 180) / (PX * Math.pow(2, Z)); // metres per pixel
   const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
@@ -1435,29 +1442,43 @@ function m6Raster(ctx, d, m){
   const use = lay => { const E = lay.ext || 4096; kk = PX * S / E; ox = (m.x - m.dx * S) * E / S; oy = (m.y - m.dy * S) * E / S; const pad = 24 / kk; vx0 = ox - pad; vy0 = oy - pad; vx1 = ox + E / S + pad; vy1 = oy + E / S + pad; ctx.setTransform(kk, 0, 0, kk, -ox * kk, -oy * kk); };
   const vis = bb => !(bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1);
   const path = (rs, close) => { for (const r of rs){ if (r.length < 4) continue; ctx.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]); if (close) ctx.closePath(); } };
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1c212d'; ctx.fillRect(0, 0, PX, PX);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = K('#1c212d'); ctx.fillRect(0, 0, PX, PX);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // areas: one colour per class, in order
   const fills = (name, colOf) => {
     const lay = L[name]; if (!lay) return; use(lay);
     const B = new Map();
     for (const f of lay.fs){ if (f.type !== 3) continue; const c = colOf(m6P(lay, f)); if (!c) continue; const g = m6G(d, f); if (!vis(g.bb)) continue; let a = B.get(c); if (!a) B.set(c, a = []); a.push(g.rs); }
-    for (const [c, list] of B){ ctx.fillStyle = c; ctx.beginPath(); for (const rs of list) path(rs, true); ctx.fill(); }
+    for (const [c, list] of B){ ctx.fillStyle = K(c); ctx.beginPath(); for (const rs of list) path(rs, true); ctx.fill(); }
   };
   fills('landcover', p => ({ wood: '#1b3025', forest: '#1b3025', grass: '#1d3228', wetland: '#1a2c2e', farmland: '#1e2629', sand: '#36322b', ice: '#aeb9c6', rock: '#272a32' })[p.class]);
   fills('landuse', p => ({ residential: '#1f2431', suburb: '#1f2431', neighbourhood: '#1f2431', commercial: '#25253a', retail: '#25253a', industrial: '#22252f', railway: '#22252f', garages: '#22252f', cemetery: '#1e3128', hospital: '#2b2232', school: '#28263a', university: '#28263a', college: '#28263a', kindergarten: '#28263a', stadium: '#1f3a2b', pitch: '#1f3a2b', playground: '#1f3a2b', track: '#1f3a2b', theme_park: '#2a2538', zoo: '#1f3a2b', military: '#262428', dam: '#2a2f3a' })[p.class]);
   fills('park', p => Z < 8 && p.class !== 'national_park' ? null : '#1d3a2a');
+  // a country that is not on the real map: its land, under the streets
+  const lx = lo => ((lo + 180) / 360 * Math.pow(2, Z) - m.x) * PX, ly = la => { const q = Math.sin(la * Math.PI / 180); return ((0.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * Math.pow(2, Z) - m.y) * PX; };
+  const shape = g => { ctx.beginPath(); for (let i = 0; i < g.p.length; i += 2){ const x = lx(g.p[i]), y = ly(g.p[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
+  for (const g of m.geo || []){ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = g.a || 1; ctx.fillStyle = g.f; shape(g); ctx.fill(); ctx.globalAlpha = 1; }
   fills('water', p => p.brunnel === 'tunnel' ? null : '#0d2a3f');
+  // an old atlas: the coast drawn twice, as engravers did, and the grid of the parallels and meridians
+  if (m.atl){
+    const lay = L.water; if (lay){ use(lay); for (const [w, c] of [[7, 'rgba(226,240,220,.28)'], [3.4, 'rgba(232,244,226,.4)'], [1.1, '#3f7f7c']]){ ctx.strokeStyle = c; ctx.lineWidth = w / kk; ctx.beginPath(); for (const f of lay.fs){ if (f.type !== 3) continue; const g = m6G(d, f); if (vis(g.bb)) path(g.rs, true); } ctx.stroke(); } }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (Z <= 9){ const st = Z <= 3 ? 15 : Z <= 5 ? 5 : Z <= 7 ? 2 : 1, n = Math.pow(2, Z); ctx.strokeStyle = 'rgba(120,84,48,.3)'; ctx.lineWidth = 1; ctx.beginPath();
+      const l0 = m.x / n * 360 - 180, l1 = (m.x + 1) / n * 360 - 180; for (let lo = Math.ceil(l0 / st) * st; lo <= l1; lo += st){ ctx.moveTo(lx(lo), 0); ctx.lineTo(lx(lo), PX); }
+      for (let la = -80; la <= 80; la += st){ const y = ly(la); if (y >= 0 && y <= PX){ ctx.moveTo(0, y); ctx.lineTo(PX, y); } } ctx.stroke(); }
+    let h = (m.x * 73856093 ^ m.y * 19349663 ^ Z * 83492791) >>> 0; const rn = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
+    for (let i = 0; i < 260; i++){ ctx.fillStyle = i % 3 ? 'rgba(96,62,28,.07)' : 'rgba(255,250,232,.16)'; const r = 0.6 + rn() * rn() * 2.2; ctx.fillRect(rn() * PX, rn() * PX, r, r); }
+  }
   // rivers and canals
-  if (L.waterway && Z >= 8){ const lay = L.waterway; use(lay); ctx.strokeStyle = '#0d2a3f';
+  if (L.waterway && Z >= 8){ const lay = L.waterway; use(lay); ctx.strokeStyle = K('#0d2a3f');
     for (const f of lay.fs){ if (f.type !== 2) continue; const p = m6P(lay, f); if (p.brunnel === 'tunnel') continue; const g = m6G(d, f); if (!vis(g.bb)) continue; const w = p.class === 'river' ? lerp(1, 3, (Z - 8) / 6) : Z >= 13 ? 1.2 : 0; if (!w) continue; ctx.lineWidth = Math.max(w, (p.class === 'river' ? 30 : 6) / mpp) / kk; ctx.beginPath(); path(g.rs, false); ctx.stroke(); } }
   fills('aeroway', p => p.class === 'runway' ? '#2e3442' : p.class === 'taxiway' ? '#2a2f3c' : p.class === 'aerodrome' ? '#22262f' : p.class === 'helipad' ? '#2e3442' : null);
-  if (L.aeroway && Z >= 11){ const lay = L.aeroway; use(lay); ctx.strokeStyle = '#323849';
+  if (L.aeroway && Z >= 11){ const lay = L.aeroway; use(lay); ctx.strokeStyle = K('#323849');
     for (const f of lay.fs){ if (f.type !== 2) continue; const p = m6P(lay, f); const g = m6G(d, f); if (!vis(g.bb)) continue; ctx.lineWidth = Math.max(p.class === 'runway' ? 3 : 1.2, (p.class === 'runway' ? 45 : 18) / mpp) / kk; ctx.beginPath(); path(g.rs, false); ctx.stroke(); } }
   // buildings seen from above
-  if (L.building && Z >= 14){ const lay = L.building; use(lay); ctx.fillStyle = '#283044'; ctx.beginPath(); let any = false;
+  if (L.building && Z >= 14){ const lay = L.building; use(lay); ctx.fillStyle = K('#283044'); ctx.beginPath(); let any = false;
     for (const f of lay.fs){ if (f.type !== 3) continue; const g = m6G(d, f); if (!vis(g.bb)) continue; path(g.rs, true); any = true; }
-    if (any){ ctx.fill(); if (Z >= 16){ ctx.strokeStyle = '#353f56'; ctx.lineWidth = 1 / kk; ctx.stroke(); } } }
+    if (any){ ctx.fill(); if (Z >= 16){ ctx.strokeStyle = K('#353f56'); ctx.lineWidth = 1 / kk; ctx.stroke(); } } }
   // streets: [order, width in metres, min px far, min px near, fill, casing]
   const RS = { motorway: [0, 24, 1.3, 5, '#d69a58', '#5c3d22'], trunk: [1, 21, 1.1, 4.5, '#c4874a', '#4f3720'], primary: [2, 18, 0.9, 4, '#a08a68', '#2a2620'], secondary: [3, 15, 0.7, 3.5, '#6f7a91', '#161a24'], tertiary: [4, 12, 0.6, 3, '#606a80', '#161a24'],
     minor: [5, 9, 0.5, 2.4, '#4f596d', '#141822'], busway: [5, 9, 0.5, 2.4, '#4f596d', '#141822'], service: [6, 5, 0.4, 1.5, '#454e61', '#141822'], raceway: [6, 8, 0.5, 2, '#4f596d', null], track: [7, 3, 0.5, 1, '#4a5263', null], path: [7, 2.5, 0.6, 1, '#5a637a', null],
@@ -1480,11 +1501,11 @@ function m6Raster(ctx, d, m){
       while (i < list.length){
         let j = i; while (j < list.length && list[j][0] === list[i][0]) j++;
         const st = list[i][0], grp = list.slice(i, j);
-        if (st[5] && Z >= 11){ ctx.strokeStyle = li === 2 ? '#0b0e15' : st[5]; for (const q of grp){ ctx.lineWidth = (width(st, q[2]) + (Z >= 15 ? 2.6 : 1.8)) / kk; ctx.beginPath(); path(q[1], false); ctx.stroke(); } }
-        ctx.strokeStyle = st[4];
+        if (st[5] && Z >= 11){ ctx.strokeStyle = K(li === 2 ? '#0b0e15' : st[5]); for (const q of grp){ ctx.lineWidth = (width(st, q[2]) + (Z >= 15 ? 2.6 : 1.8)) / kk; ctx.beginPath(); path(q[1], false); ctx.stroke(); } }
+        ctx.strokeStyle = K(st[4]);
         if (st[0] === 8){ ctx.setLineDash([]); }
         for (const q of grp){ ctx.lineWidth = width(st, q[2]) / kk; if (st[0] === 7) ctx.setLineDash([2.2 / kk, 2.2 / kk]); else if (st[0] === 9) ctx.setLineDash([5 / kk, 4 / kk]); ctx.beginPath(); path(q[1], false); ctx.stroke(); }
-        if (st[0] === 8 && Z >= 12){ ctx.strokeStyle = '#2a2d38'; ctx.setLineDash([3 / kk, 5 / kk]); for (const q of grp){ ctx.lineWidth = width(st, q[2]) * 0.45 / kk; ctx.beginPath(); path(q[1], false); ctx.stroke(); } }
+        if (st[0] === 8 && Z >= 12){ ctx.strokeStyle = K('#2a2d38'); ctx.setLineDash([3 / kk, 5 / kk]); for (const q of grp){ ctx.lineWidth = width(st, q[2]) * 0.45 / kk; ctx.beginPath(); path(q[1], false); ctx.stroke(); } }
         ctx.setLineDash([]);
         i = j;
       }
@@ -1493,18 +1514,21 @@ function m6Raster(ctx, d, m){
   }
   // borders
   if (L.boundary){ const lay = L.boundary; use(lay);
-    for (const lv of [4, 2]){ ctx.strokeStyle = lv === 2 ? '#9a8cb2' : '#5c566f'; ctx.lineWidth = (lv === 2 ? 1.5 : 1) / kk; ctx.setLineDash(lv === 2 ? [] : [4 / kk, 3 / kk]); ctx.beginPath();
+    for (const lv of [4, 2]){ ctx.strokeStyle = K(lv === 2 ? '#9a8cb2' : '#5c566f'); ctx.lineWidth = (lv === 2 ? 1.5 : 1) / kk; ctx.setLineDash(lv === 2 ? [] : [4 / kk, 3 / kk]); ctx.beginPath();
       for (const f of lay.fs){ if (f.type !== 2) continue; const p = m6P(lay, f); if (p.maritime || +p.admin_level !== lv) continue; const g = m6G(d, f); if (!vis(g.bb)) continue; path(g.rs, false); }
       ctx.stroke(); }
     ctx.setLineDash([]); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const g of m.geo || []){ if (!g.s) continue; shape(g); ctx.strokeStyle = g.s; ctx.globalAlpha = 0.28; ctx.lineWidth = g.w * 4; ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = g.w; ctx.setLineDash(g.d || []); ctx.stroke(); ctx.setLineDash([]);
+    if (g.mt && Z >= 7 && Z <= 12){ const k = 11 + (Z - 7) * 4.5; for (let i = 0; i < g.mt.length; i += 2){ const x = lx(g.mt[i]), y = ly(g.mt[i + 1]); if (x < -40 || x > PX + 40 || y < -40 || y > PX + 40) continue; const q = k * (0.8 + ((i * 37) % 11) / 18); ctx.beginPath(); ctx.moveTo(x - q, y); ctx.lineTo(x - q * 0.1, y - q * 1.25); ctx.lineTo(x + q, y); ctx.fillStyle = 'rgba(214,200,156,.95)'; ctx.fill(); ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.beginPath(); for (let h = 1; h < 5; h++){ ctx.moveTo(x - q * 0.1 + q * 0.22 * h, y - q * 1.25 * (1 - h * 0.2)); ctx.lineTo(x + q * 0.04 + q * 0.16 * h, y); } ctx.lineWidth = 0.8; ctx.stroke(); } } }
   // names of the streets, along the straightest stretch of each one
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const placed = [], nameOf = p => p['name:it'] || p.name_int || p.name || '';
   const tn = L.transportation_name;
-  if (tn && Z >= 13){
+  if (tn && Z >= 13 && !m.mute){
     const E = tn.ext || 4096, k2 = PX * S / E, o2x = (m.x - m.dx * S) * E / S, o2y = (m.y - m.dy * S) * E / S;
     const fs = Z >= 17 ? 13 : Z >= 15 ? 12 : 11, rank = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, minor: 5, service: 6, path: 7, track: 7 };
-    ctx.font = `600 ${fs}px -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = m.atl ? `italic 600 ${fs + 1}px Georgia, "Times New Roman", serif` : `600 ${fs}px -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const feats = [];
     for (const f of tn.fs){ if (f.type !== 2) continue; const p = m6P(tn, f), r = rank[p.class]; if (r == null) continue; if ((r >= 5 && Z < 15) || (r >= 6 && Z < 17) || (r >= 3 && Z < 14)) continue; const nm = nameOf(p); if (!nm) continue; feats.push([r, nm, f]); }
     feats.sort((a, b) => a[0] - b[0]);
@@ -1527,7 +1551,7 @@ function m6Raster(ctx, d, m){
         if (placed.some(q => (Math.abs(q[0] - cx) < q[2] + hw && Math.abs(q[1] - cy) < q[3] + hh) || (q[4] === nm && Math.hypot(q[0] - cx, q[1] - cy) < 220))) continue;
         placed.push([cx, cy, hw, hh, nm]);
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12,15,22,.92)'; ctx.strokeText(nm, 0, 0.5); ctx.fillStyle = '#d6dce8'; ctx.fillText(nm, 0, 0.5);
+        ctx.lineWidth = 3; ctx.strokeStyle = K('rgba(12,15,22,.92)'); ctx.strokeText(nm, 0, 0.5); ctx.fillStyle = K('#d6dce8'); ctx.fillText(nm, 0, 0.5);
         ctx.restore();
         break;
       }
@@ -1566,7 +1590,7 @@ function m6Bld(d, m, SU){
       for (let ri = 0; ri < poly.length; ri++){ const c = m6Clip(Array.from(poly[ri]), 0, E); if (c.length < 6){ if (!ri){ ok = false; break; } continue; } rings.push(c); }
       if (!ok || !rings.length) continue;
       const o = rings[0]; let cx = 0, cy = 0; for (let i = 0; i < o.length; i += 2){ cx += o[i]; cy += o[i + 1]; } cx /= o.length / 2; cy /= o.length / 2;
-      polys.push({ rings, h, mh, cx, cy, g: 0, skip: false, A: Math.abs(area(o)) });
+      polys.push({ rings, h, mh, cx, cy, g: 0, skip: (m.clr || []).some(c => Math.hypot(cx / E - c[0], cy / E - c[1]) < c[2]), A: Math.abs(area(o)) });
     }
   }
   // the places: the building they stand in (or the nearest within 25 m), and the buildings a model takes the place of
@@ -1772,15 +1796,18 @@ function m6Select(split){
   return leaves;
 }
 // a square laid on the sphere: a small grid (finer for the big squares, which are curved), positions around its middle
-const M6_GV = `uniform vec4 uUV; uniform float uFogK; varying vec2 vUv; varying float vD; void main(){ vUv = uUV.xy + uv * uUV.zw; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz) * 6371000.0; gl_Position = projectionMatrix * mv; }`;
-const M6_GF = `uniform sampler2D uTex; uniform float uA; uniform float uFogK; uniform vec3 uFogC; varying vec2 vUv; varying float vD; void main(){ vec3 c = texture2D(uTex, vUv).rgb; c = mix(c, uFogC, 1.0 - exp(-uFogK * vD * vD)); gl_FragColor = vec4(c, uA); }`;
+// the quarters that go dark one at a time (half a kilometre each), the same for the map and for the buildings
+const M6_DK = `uniform float uOff; uniform float uT; varying vec3 vP; float w6Q(vec3 p){ vec3 c = mod(floor(p * 14200.0), 97.0); vec2 q = fract(vec2(c.x + c.z * 0.37, c.y + c.z * 0.71) * vec2(0.2341, 0.4567)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+  float w6Dk(){ if (uOff <= 0.0) return 0.0; float q = w6Q(vP) * 0.985 + 0.015, k = uOff - q; return k < 0.0 ? 0.0 : k > 0.03 ? 1.0 : step(0.5, fract(sin(floor(uT * 9.0) * 12.7 + q * 91.0) * 4375.5) * 0.5 + k * 16.0); }`;
+const M6_GV = `uniform vec4 uUV; uniform float uFogK; varying vec2 vUv; varying float vD; varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vUv = uUV.xy + uv * uUV.zw; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz) * 6371000.0; gl_Position = projectionMatrix * mv; }`;
+const M6_GF = `${M6_DK} uniform sampler2D uTex; uniform float uA; uniform float uFogK; uniform vec3 uFogC; varying vec2 vUv; varying float vD; void main(){ vec3 c = texture2D(uTex, vUv).rgb; c *= 1.0 - 0.68 * w6Dk(); c = mix(c, uFogC, 1.0 - exp(-uFogK * vD * vD)); gl_FragColor = vec4(c, uA); }`;
 function m6Leaf(b){
   let L = M6.leaf.get(b.key); if (L) return L;
   const T = W6.T, N = b.z <= 3 ? 24 : b.z <= 7 ? 12 : b.z <= 11 ? 6 : 2, n1 = N + 1, pos = new Float32Array(n1 * n1 * 3), uv = new Float32Array(n1 * n1 * 2), idx = new Uint16Array(N * N * 6);
   for (let j = 0; j <= N; j++){ const la = m6Lat(b.y + j / N, b.z); for (let i = 0; i <= N; i++){ const v = g6V(la, m6Lon(b.x + i / N, b.z)), o = j * n1 + i; pos[3 * o] = v[0] - b.C[0]; pos[3 * o + 1] = v[1] - b.C[1]; pos[3 * o + 2] = v[2] - b.C[2]; uv[2 * o] = i / N; uv[2 * o + 1] = j / N; } }
   let q = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const a = j * n1 + i; idx[q++] = a; idx[q++] = a + n1; idx[q++] = a + 1; idx[q++] = a + 1; idx[q++] = a + n1; idx[q++] = a + n1 + 1; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1));
-  const u = M6.u, mat = new T.ShaderMaterial({ uniforms: { uTex: { value: null }, uUV: { value: new T.Vector4(0, 0, 1, 1) }, uA: u.uMapA, uFogK: u.uFogK, uFogC: u.uFogC }, vertexShader: M6_GV, fragmentShader: M6_GF, side: T.DoubleSide, depthTest: false, depthWrite: false, transparent: true });
+  const u = M6.u, mat = new T.ShaderMaterial({ uniforms: { uTex: { value: null }, uUV: { value: new T.Vector4(0, 0, 1, 1) }, uA: u.uMapA, uFogK: u.uFogK, uFogC: u.uFogC, uOff: u.uOff, uT: u.uT }, vertexShader: M6_GV, fragmentShader: M6_GF, side: T.DoubleSide, depthTest: false, depthWrite: false, transparent: true });
   const mesh = new T.Mesh(g, mat); mesh.matrixAutoUpdate = false; mesh.matrix.makeTranslation(b.C[0], b.C[1], b.C[2]); mesh.frustumCulled = false; mesh.renderOrder = 4 + b.z * 0.01; mesh.visible = false;
   G6.scene.add(mesh);
   L = { mesh, g, mat, used: 0, key: b.key }; M6.leaf.set(b.key, L); return L;
@@ -1809,6 +1836,10 @@ function m6Upload(){
     t.tex = tex; t.st = 2; G6.dirty = 3;
   }
 }
+function m6Extra(t){ // what another Earth adds to a square
+  const U = w6U(); if (!U.pal) return {}; const a = m6Lon(t.x, t.z), b = m6Lon(t.x + 1, t.z), c = m6Lat(t.y + 1, t.z), d = m6Lat(t.y, t.z);
+  const geo = (U.geo || []).filter(g => g.bb[2] >= a && g.bb[0] <= b && g.bb[3] >= c && g.bb[1] <= d); return { pal: U.pal, atl: !!U.atl, geo, mute: geo.some(g => g.mute) };
+}
 function m6Need(leaves){
   const now = performance.now(), want = [];
   for (const L of leaves){
@@ -1830,7 +1861,7 @@ function m6Need(leaves){
     if (busy >= 6 || !M6.ok || !M6.url) break;
     const dz = Math.min(t.z, M6_DZ), s = t.z - dz;
     t.st = 1; t.asked = M6.frame; busy++;
-    t.req = m6Ask({ kind: 'ras', url: m6TileUrl(dz, t.x >> s, t.y >> s), z: t.z, x: t.x, y: t.y, dz, dx: t.x >> s, dy: t.y >> s, px: M6_PX, lat: b.lac }, r => m6GotRas(t, r));
+    t.req = m6Ask({ kind: 'ras', url: m6TileUrl(dz, t.x >> s, t.y >> s), z: t.z, x: t.x, y: t.y, dz, dx: t.x >> s, dy: t.y >> s, px: M6_PX, lat: b.lac, ...m6Extra(t) }, r => m6GotRas(t, r));
   }
   // asked, but gone off screen a while ago: let the worker skip them
   for (const t of M6.tex.values()) if (t.st === 1 && t.req && M6.frame - t.used > 40){ m6Cancel(t.req); }
@@ -1855,34 +1886,43 @@ function m6Trim(){
 
 /* ---- the buildings in 3D: the z14 tiles near the camera, with the evening light, the films' models and the places lit up ---- */
 const M6_BV = `uniform float uH; uniform vec3 uPal0; uniform vec3 uPal1; uniform vec3 uPal2; uniform vec3 uPal3; attribute float aK; attribute float aG;
-  varying vec3 vL; varying float vY; varying float vS; varying float vHt; varying float vG; varying vec3 vGc; varying float vD;
-  void main(){ vS = fract(aK); vHt = floor(aK) * 0.25; vG = aG; vGc = aG < 1.5 ? uPal0 : aG < 2.5 ? uPal1 : aG < 3.5 ? uPal2 : uPal3; vec3 p = position; vY = p.y; p.y *= uH; vL = p;
+  varying vec3 vL; varying float vY; varying float vS; varying float vHt; varying float vG; varying vec3 vGc; varying float vD; varying vec3 vP;
+  void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz; vS = fract(aK); vHt = floor(aK) * 0.25; vG = aG; vGc = aG < 1.5 ? uPal0 : aG < 2.5 ? uPal1 : aG < 3.5 ? uPal2 : uPal3; vec3 p = position; vY = p.y; p.y *= uH; vL = p;
     vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = length(mv.xyz) * 6371000.0; gl_Position = projectionMatrix * mv; }`;
-const M6_LIGHT = `uniform float uMap; uniform float uT; uniform vec3 uFogC; uniform float uFogK; uniform vec3 uSun;
+const M6_LIGHT = `uniform float uSty; uniform float uMap; uniform float uT; uniform vec3 uFogC; uniform float uFogK; uniform vec3 uSun;
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  vec3 w6L(vec3 n){ float d = max(dot(n, uSun), 0.0); return vec3(0.31, 0.34, 0.54) * (0.62 + 0.3 * n.y) + vec3(1.0, 0.6, 0.36) * d * 0.85; }`;
-const M6_BF = `${M6_LIGHT} varying vec3 vL; varying float vY; varying float vS; varying float vHt; varying float vG; varying vec3 vGc; varying float vD;
+  vec3 w6L(vec3 n){ float d = max(dot(n, uSun), 0.0);
+    if (uSty > 0.5 && uSty < 1.5) return vec3(0.78, 0.82, 0.8) * (0.68 + 0.26 * n.y) + vec3(1.0, 0.86, 0.62) * d * 0.6;
+    if (uSty > 1.5 && uSty < 2.5) return vec3(0.7, 0.7, 0.78) * (0.66 + 0.26 * n.y) + vec3(1.0, 0.74, 0.6) * d * 0.65;
+    if (uSty > 2.5) return vec3(0.34, 0.37, 0.44) * (0.66 + 0.3 * n.y) + vec3(0.85, 0.76, 0.66) * d * 0.5;
+    return vec3(0.31, 0.34, 0.54) * (0.62 + 0.3 * n.y) + vec3(1.0, 0.6, 0.36) * d * 0.85; }`;
+const M6_BF = `${M6_LIGHT} ${M6_DK.replace('uniform float uT; ', '')} uniform vec3 uMr; uniform vec3 uMw; varying vec3 vL; varying float vY; varying float vS; varying float vHt; varying float vG; varying vec3 vGc; varying float vD;
   void main(){ vec3 n = normalize(cross(dFdx(vL), dFdy(vL))); if (n.y < -0.2) n = -n; float s = vS; bool roof = n.y > 0.55; float gk = step(0.5, vG);
     vec3 base = s < 0.2 ? vec3(0.52, 0.38, 0.33) : s < 0.4 ? vec3(0.62, 0.58, 0.52) : s < 0.6 ? vec3(0.42, 0.46, 0.53) : s < 0.8 ? vec3(0.68, 0.58, 0.46) : vec3(0.34, 0.38, 0.45);
-    if (vHt > 70.0) base = mix(base, vec3(0.3, 0.4, 0.52), 0.65);
+    if (uSty > 0.5 && uSty < 1.5) base = s < 0.2 ? vec3(0.95, 0.87, 0.7) : s < 0.4 ? vec3(0.46, 0.7, 0.67) : s < 0.6 ? vec3(0.9, 0.55, 0.42) : s < 0.8 ? vec3(0.74, 0.84, 0.72) : vec3(0.96, 0.79, 0.46);
+    else if (uSty > 1.5 && uSty < 2.5) base = s < 0.5 ? vec3(0.93, 0.92, 0.9) : vec3(0.8, 0.86, 0.86);
+    if (vHt > 70.0) base = mix(base, uSty > 0.5 && uSty < 1.5 ? vec3(0.62, 0.85, 0.86) : uSty > 1.5 && uSty < 2.5 ? vec3(0.75, 0.88, 0.94) : vec3(0.3, 0.4, 0.52), 0.65);
+    float dk = w6Dk();
     base = mix(base, vGc, gk * 0.45);
     vec3 col;
-    if (roof){ col = base * 0.8 * w6L(n) + 0.03; col *= 0.92 + 0.08 * h21(floor(vL.xz / 2.0)); }
+    if (roof){ col = base * 0.8 * w6L(n) + 0.03; col *= 0.92 + 0.08 * h21(floor(vL.xz / 2.0)); if (uSty > 1.5 && uSty < 2.5){ float g = h21(floor(vL.xz / 3.5)); col = mix(col, mix(vec3(0.24, 0.5, 0.24), g > 0.86 ? vec3(0.95, 0.56, 0.68) : vec3(0.42, 0.66, 0.3), g) * w6L(n), 0.88); } }
     else {
       col = base * w6L(n);
       float fl = vHt > 40.0 ? 3.9 : 3.4; vec2 t = normalize(vec2(-n.z, n.x)); float u = dot(vL.xz, t);
       vec2 q = vec2(u / 3.1, vY / fl), cell = floor(q), f = fract(q);
       float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.82) * step(1.2, vY) * step(vY, vHt - 1.0) * step(5.0, vHt);
-      float lit = step(0.6, h21(cell + s * 91.7)), ld = 0.7 + 0.3 * h21(cell * 1.7 + 3.1);
+      float lit = step(uSty > 0.5 && uSty < 2.5 ? 0.86 : 0.6, h21(cell + s * 91.7)) * (1.0 - dk), ld = 0.7 + 0.3 * h21(cell * 1.7 + 3.1);
       float far = smoothstep(0.3, 0.85, length(fwidth(q)));
-      vec3 wc = mix(col, mix(vec3(0.1, 0.12, 0.19), vec3(1.0, 0.79, 0.47) * ld, lit), win), wa = mix(col, mix(vec3(0.1, 0.12, 0.19), vec3(1.0, 0.79, 0.47) * 0.85, 0.4), 0.3 * step(5.0, vHt));
+      vec3 wd = uSty > 0.5 && uSty < 2.5 ? vec3(0.27, 0.45, 0.5) : vec3(0.1, 0.12, 0.19); float wm = (uSty > 0.5 && uSty < 2.5 ? 0.14 : 0.4) * (1.0 - dk);
+      vec3 wc = mix(col, mix(wd, vec3(1.0, 0.79, 0.47) * ld, lit), win), wa = mix(col, mix(wd, vec3(1.0, 0.79, 0.47) * 0.85, wm), 0.3 * step(5.0, vHt));
       col = mix(col, mix(wc, wa, far), 1.0 - uMap);
       float shop = step(0.8, vY) * step(vY, 3.5) * step(0.45, h21(vec2(floor(u / 7.0), s * 13.0))) * step(5.0, vHt) * step(fract(u / 7.0), 0.82);
-      col = mix(col, vec3(1.0, 0.72, 0.42) * 0.95, shop * (1.0 - uMap) * 0.85);
+      col = mix(col, vec3(1.0, 0.72, 0.42) * 0.95, shop * (1.0 - uMap) * (uSty > 0.5 && uSty < 2.5 ? 0.35 : 0.85) * (1.0 - dk));
       col *= 1.0 - 0.45 * smoothstep(vHt - 0.8, vHt - 0.15, vY);
       col += vGc * gk * (0.25 + 0.2 * sin(uT * 2.4)) * smoothstep(0.0, 18.0, vY);
     }
-    vec3 m = roof ? vec3(0.2, 0.24, 0.32) + s * 0.04 : vec3(0.15, 0.18, 0.25);
+    col *= 1.0 - 0.55 * dk;
+    vec3 m = (roof ? uMr + s * 0.04 : uMw) * (1.0 - 0.6 * dk);
     m = mix(m, vGc, gk * 0.7);
     col = mix(col, m, uMap); col = mix(col, uFogC, 1.0 - exp(-uFogK * vD * vD));
     gl_FragColor = vec4(col, 1.0); }`;
@@ -1960,6 +2000,7 @@ function m6BldPts(x, y){
   }
   return out;
 }
+function m6Clear(x, y, wm){ const out = []; for (const p of g6Points()){ const F = p.free && M6_FREE[p.free]; if (!F || !F.clear) continue; const u = m6TX(p.lo, M6_DZ) - x, v = m6TY(p.la, M6_DZ) - y, r = F.clear / wm; if (u > -r && u < 1 + r && v > -r && v < 1 + r) out.push([u, v, r]); } return out; }
 function m6BldWant(keys){
   let busy = 0; for (const B of M6.bld.values()) if (B.st === 1) busy++;
   for (const [x, y, d] of keys){
@@ -1970,7 +2011,7 @@ function m6BldWant(keys){
     if ((B.st === 0 || (B.st === 3 && performance.now() > B.retry && B.tries < 4)) && busy < 2 && M6.ok && M6.url){
       busy++; B.st = 1;
       const b = m6Box(M6_DZ, x, y), wm = (m6Lon(x + 1, M6_DZ) - m6Lon(x, M6_DZ)) * G6_D2R * M6_RM * Math.cos(b.lac * G6_D2R), pts = m6BldPts(x, y);
-      B.pts = pts; B.req = m6Ask({ kind: 'bld', url: m6TileUrl(M6_DZ, x, y), wm, pts: pts.map(q => ({ i: q.i, u: q.u, v: q.v, g: q.g, model: q.model })) }, r => m6GotBld(B, r));
+      B.pts = pts; B.req = m6Ask({ kind: 'bld', url: m6TileUrl(M6_DZ, x, y), wm, pts: pts.map(q => ({ i: q.i, u: q.u, v: q.v, g: q.g, model: q.model })), clr: m6Clear(x, y, wm) }, r => m6GotBld(B, r));
     }
   }
 }
@@ -1993,8 +2034,7 @@ function m6GotBld(B, r){
     let top = h.h;
     if (q.model && h.fp){
       const hand = w6Hand(q.k);
-      if (hand && hand.modello === 'tower') top = w6Tower(T, S, h.fp).top;
-      else if (hand && hand.modello === 'sanctum'){ const o = w6Sanctum(T, S, h.fp, [-0.54, 0.842]); top = o.top; disc = o.disc; }
+      if (hand && M6_FP[hand.modello]){ const o = M6_FP[hand.modello](T, S, h.fp); top = o.top; disc = o.disc || disc; }
     }
     if (top) M6.ph.set(q.k, top);
   }
@@ -2010,6 +2050,8 @@ function m6GotBld(B, r){
 function m6BldFree(B){ if (B.grp){ G6.scene && G6.scene.remove(B.grp); for (const m of B.meshes || []) m.geometry.dispose(); } if (B.st === 1 && B.req) m6Cancel(B.req); B.grp = null; B.meshes = null; }
 
 // the films' models out at sea (no real building under them): built when you come near; Tiamut is seen from far away
+const M6_FP = { tower: w6Tower, sanctum: (T, S, fp) => w6Sanctum(T, S, fp, [-0.54, 0.842]) }; // (T, S, footprint) → { top, disc }
+const M6_FPV = {}, M6_VIEW = m => M6_FREE[m] || M6_FPV[m] || {}; // how to look at a model: alt (km) when you get there, v3 = [km, tilt, heading, centre] for «Vista 3D»
 const M6_FREE = { tiamut: { make: w6Tiamut, km: 3000 }, raft: { make: w6Raft, km: 150 } };
 function m6Free(){
   if (!M6.fmat || !C6.data) return;
@@ -2024,19 +2066,19 @@ function m6Free(){
       if (!m){ const g = new T.BufferGeometry();
         g.setAttribute('position', new T.BufferAttribute(new Float32Array(S.p), 3)); g.setAttribute('aCol', new T.BufferAttribute(new Float32Array(S.c), 3)); g.setAttribute('aE', new T.BufferAttribute(new Float32Array(S.e), 1));
         g.setIndex(new T.BufferAttribute(S.n > 65535 ? new Uint32Array(S.i) : new Uint16Array(S.i), 1)); g.computeBoundingSphere(); m = new T.Mesh(g, M6.fmat); }
-      m.matrixAutoUpdate = false; m.matrix.copy(m6Frame(T, p.la, p.lo)); m.renderOrder = 10; G6.scene.add(m);
-      o = { grp: m, la: p.la, lo: p.lo, top: r.top }; M6.free.set(p.k, o);
+      m.matrixAutoUpdate = false; m.matrix.copy(m6Frame(T, p.la, p.lo)); m.matrixWorldNeedsUpdate = true; m.renderOrder = 10; G6.scene.add(m);
+      o = { grp: m, la: p.la, lo: p.lo, top: r.top, tick: r.tick }; M6.free.set(p.k, o);
     }
     // behind the Earth it is hidden (the globe does not cover what is behind it)
     o.grp.visible = (p.v[0] * P.x + p.v[1] * P.y + p.v[2] * P.z) * (1 + o.top / M6_RM) >= 1;
-    if (o.grp.visible) M6.fh.set(p.k, o.top); else M6.fh.delete(p.k);
+    if (o.grp.visible){ if (o.tick) o.tick(o, Math.hypot(P.x - p.v[0], P.y - p.v[1], P.z - p.v[2]) * G6_RK); M6.fh.set(p.k, o.top); } else M6.fh.delete(p.k);
   }
 }
 
 /* ---- every frame: the squares, their pictures, the buildings; the fog and the light of the evening down low ---- */
 function m6Init(){
   const T = W6.T;
-  M6.u = { uMapA: { value: 0 }, uFogK: { value: 0 }, uFogC: { value: new T.Color(0.62, 0.43, 0.47) }, uH: { value: 0.03 }, uMap: { value: 1 }, uT: { value: 0 }, uSun: { value: new T.Vector3(-0.78, 0.32, 0.24).normalize() },
+  M6.u = { uMapA: { value: 0 }, uFogK: { value: 0 }, uFogC: { value: new T.Color(...(w6U().fog || [0.62, 0.43, 0.47])) }, uH: { value: 0.03 }, uMap: { value: 1 }, uT: { value: 0 }, uSty: { value: w6U().sty || 0 }, uOff: { value: 0 }, uMr: { value: new T.Color(...(w6U().mr || [0.2, 0.24, 0.32])) }, uMw: { value: new T.Color(...(w6U().mw || [0.15, 0.18, 0.25])) }, uSun: { value: new T.Vector3(-0.78, 0.32, 0.24).normalize() },
     uPal0: { value: new T.Color(C6_COL.r) }, uPal1: { value: new T.Color(C6_COL.m) }, uPal2: { value: new T.Color(C6_COL.i) }, uPal3: { value: new T.Color('#ffd27a') } };
   M6.fr = new T.Frustum(); M6.pm = new T.Matrix4(); M6.sph = new T.Sphere();
   M6.an = Math.min(4, W6.R.capabilities.getMaxAnisotropy());
@@ -2086,7 +2128,7 @@ function m6Labels(){
   const out = [];
   if (!M6.sel || M6.u.uMapA.value < 0.5) return out;
   for (const L of M6.sel){ const t = M6.tex.get(L.b.key); if (!t || t.st !== 2 || !t.labs) continue; for (const a of t.labs) out.push(a); }
-  return out;
+  const hide = w6U().hide; return hide ? out.filter(a => !hide(a)) : out;
 }
 // the neighbourhood under the middle of the screen, and the city it belongs to
 function m6Hood(){
@@ -2211,19 +2253,23 @@ function g6Controls(now, dt){
 
 /* ---- the globe: the Earth, its air, the stars, the borders; the sky of the evening when you are down low ---- */
 const G6_GV = `varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main(){ vUv = uv; vN = normalize(position); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const G6_GF = `uniform sampler2D uDay; uniform sampler2D uNight; uniform float uHasDay; uniform float uHasNight; uniform vec3 uSun; uniform vec3 uCam; uniform float uT;
+const G6_GF = `uniform sampler2D uDay; uniform sampler2D uNight; uniform float uHasDay; uniform float uHasNight; uniform vec3 uSun; uniform vec3 uCam; uniform float uT; uniform float uSty; uniform float uOff;
   varying vec2 vUv; varying vec3 vN; varying vec3 vW;
   void main(){
     vec3 n = normalize(vN);
     vec3 day = uHasDay > 0.5 ? texture2D(uDay, vUv).rgb : mix(vec3(0.05, 0.13, 0.25), vec3(0.09, 0.2, 0.33), 0.5 + 0.5 * n.y);
     if (uHasDay < 0.5){ vec2 g = abs(fract(vUv * vec2(24.0, 12.0)) - 0.5); float l = smoothstep(0.47, 0.5, max(g.x, g.y)); day += vec3(0.08, 0.12, 0.16) * l; }
+    if (uSty > 0.5 && uSty < 1.5){ float o = smoothstep(0.01, 0.1, day.b - day.r), l = dot(day, vec3(0.3, 0.55, 0.15)); vec3 la = mix(vec3(0.8, 0.66, 0.42), vec3(0.64, 0.7, 0.42), smoothstep(0.0, 0.06, day.g - day.r * 0.97)) * (0.66 + l * 1.1);
+      vec3 se = vec3(0.36, 0.6, 0.58) * (0.8 + l * 1.6); day = mix(la, se, o); vec2 g = abs(fract(vUv * vec2(24.0, 12.0)) - 0.5); day = mix(day, vec3(0.36, 0.24, 0.14), smoothstep(0.487, 0.496, max(g.x, g.y)) * 0.4); }
+    else if (uSty > 1.5 && uSty < 2.5) day = mix(day, day * vec3(0.72, 1.3, 1.0) + vec3(0.03, 0.05, 0.03), 0.85);
+    else if (uSty > 2.5) day = mix(vec3(dot(day, vec3(0.34, 0.5, 0.16))), day, 0.45) * vec3(0.88, 0.94, 1.04);
     float d = dot(n, uSun), lit = smoothstep(-0.14, 0.28, d);
     vec3 V = normalize(uCam - vW);
     vec3 col = day * (0.1 + 1.02 * lit);
     float ocean = smoothstep(0.015, 0.09, day.b - max(day.r, day.g) * 0.9) * (1.0 - smoothstep(0.42, 0.7, day.r + day.g));
     vec3 H = normalize(uSun + V); col += vec3(1.0, 0.9, 0.78) * pow(max(dot(n, H), 0.0), 70.0) * 0.5 * ocean * lit;
     vec3 nl = uHasNight > 0.5 ? texture2D(uNight, vUv).rgb : vec3(0.0); float L = max(nl.r, max(nl.g, nl.b));
-    col += vec3(1.0, 0.74, 0.4) * pow(L, 1.7) * 1.5 * (1.0 - smoothstep(-0.28, 0.04, d));
+    col += vec3(1.0, 0.74, 0.4) * pow(L, 1.7) * 1.5 * (1.0 - 0.9 * uOff) * (1.0 - smoothstep(-0.28, 0.04, d));
     col += vec3(0.95, 0.38, 0.12) * 0.13 * (smoothstep(-0.18, 0.0, d) - smoothstep(0.0, 0.22, d));
     float rim = pow(1.0 - max(dot(n, V), 0.0), 2.6);
     col = mix(col, vec3(0.38, 0.6, 1.0) * (0.25 + 0.95 * lit), rim * 0.62);
@@ -2242,15 +2288,15 @@ async function g6Build(){
   if (!W6.on || !G6.scene){ day && day.dispose(); throw new Error('chiuso'); }
   const u = G6.u = { uDay: { value: day || black }, uNight: { value: black }, uHasDay: { value: day ? 1 : 0 }, uHasNight: { value: 0 }, uSun: { value: new T.Vector3(1, 0, 0) }, uCam: { value: new T.Vector3() }, uT: { value: 0 } };
   w6Prog(0.7, 'Accendo il globo…');
-  m6Init();
+  m6Init(); u.uSty = M6.u.uSty; u.uOff = M6.u.uOff;
   // the sky, behind everything: black space far up, the evening down low (with the haze of the city below the horizon)
   { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    G6.su = { uRot: { value: new T.Matrix3() }, uTan: { value: new T.Vector2(1, 1) }, uUp: { value: new T.Vector3(0, 1, 0) }, uHz: { value: 0 }, uSpace: { value: 1 }, uSunW: { value: new T.Vector3(1, 0, 0) }, uFogC: M6.u.uFogC, uInc: { value: 0 } };
+    G6.su = { uRot: { value: new T.Matrix3() }, uTan: { value: new T.Vector2(1, 1) }, uUp: { value: new T.Vector3(0, 1, 0) }, uHz: { value: 0 }, uSpace: { value: 1 }, uSunW: { value: new T.Vector3(1, 0, 0) }, uFogC: M6.u.uFogC, uInc: { value: 0 }, uS0: { value: new T.Color(...((w6U().sky || [])[0] || [0.86, 0.53, 0.43])) }, uS1: { value: new T.Color(...((w6U().sky || [])[1] || [0.47, 0.3, 0.48])) }, uS2: { value: new T.Color(...((w6U().sky || [])[2] || [0.09, 0.1, 0.23])) } };
     G6.sky = add(new T.Mesh(g, mat({ uniforms: G6.su, depthTest: false, depthWrite: false,
       vertexShader: `varying vec2 vN; void main(){ vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `uniform mat3 uRot; uniform vec2 uTan; uniform vec3 uUp; uniform float uHz; uniform float uSpace; uniform float uInc; uniform vec3 uSunW; uniform vec3 uFogC; varying vec2 vN;
+      fragmentShader: `uniform mat3 uRot; uniform vec2 uTan; uniform vec3 uUp; uniform float uHz; uniform float uSpace; uniform float uInc; uniform vec3 uSunW; uniform vec3 uFogC; uniform vec3 uS0; uniform vec3 uS1; uniform vec3 uS2; varying vec2 vN;
         void main(){ vec3 d = normalize(uRot * vec3(vN.x * uTan.x, vN.y * uTan.y, -1.0)); float y = dot(d, uUp) - uHz;
-          vec3 hz = vec3(0.86, 0.53, 0.43), mid = vec3(0.47, 0.3, 0.48), top = vec3(0.09, 0.1, 0.23);
+          vec3 hz = uS0, mid = uS1, top = uS2;
           vec3 c = y < 0.0 ? mix(hz, uFogC, clamp(-y * 9.0, 0.0, 1.0)) : y < 0.2 ? mix(hz, mid, y / 0.2) : mix(mid, top, clamp((y - 0.2) / 0.55, 0.0, 1.0));
           float sd = max(dot(d, uSunW), 0.0); c += vec3(1.0, 0.58, 0.3) * pow(sd, 14.0) * 0.55 + vec3(1.0, 0.8, 0.55) * pow(sd, 420.0) * 0.9;
           c = mix(c, mix(vec3(0.95, 0.3, 0.14), vec3(0.2, 0.02, 0.03), clamp(y / 0.6, 0.0, 1.0)) * (y < 0.0 ? 0.55 : 1.0), uInc * 0.86);
@@ -2356,9 +2402,9 @@ function g6Points(){
     const p = c6Place(k); if (!p || p.lat == null || !'rmi'.includes(p.tipo)) continue;
     const rows = W.get(k); if (!rows) continue;
     const cz = w6Short(c6ZoneName(p.zona)).split(/ e |, /)[0], gen = /^(Resto|Americhe|Europa|Asia|Africa|Oceani|Russia|Stato di|Fuori|Altre|Basi)/.test(cz);
-    const area = ((C6.data.zone || []).find(z => z[0] === p.zona) || [])[2] || '', hand = w6Hand(k);
-    out.push({ k, la: p.lat, lo: p.lon, v: g6V(p.lat, p.lon), tipo: p.tipo, col: (hand && hand.col) || C6_COL[p.tipo] || '#ed732e', ico: (hand && hand.ico) || C6_IC[p.tipo] || '•', nome: p.nome, prec: p.prec, e: p.prec === 'e', model: !!(hand && (hand.modello === 'tower' || hand.modello === 'sanctum')), free: hand && M6_FREE[hand.modello] ? hand.modello : null,
-      cz: gen ? '' : cz, area: /^[A-Z]/.test(area) ? area : '', pri: rows.length + (hand ? 5 : 0) + (p.prec === 'e' ? 2 : p.prec === 'q' ? 1 : 0), sx: 0, sy: 0 });
+    const oth = w6U().cz ? (w6U().cz.find(q => g6Km([p.lat, p.lon], q) < q[2]) || [])[3] || '' : null, area = oth != null ? '' : ((C6.data.zone || []).find(z => z[0] === p.zona) || [])[2] || '', hand = w6Hand(k);
+    out.push({ k, la: p.lat, lo: p.lon, v: g6V(p.lat, p.lon), tipo: p.tipo, col: (hand && hand.col) || C6_COL[p.tipo] || '#ed732e', ico: (hand && hand.ico) || C6_IC[p.tipo] || '•', nome: p.nome, prec: p.prec, e: p.prec === 'e', model: !!(hand && M6_FP[hand.modello]), free: hand && M6_FREE[hand.modello] ? hand.modello : null,
+      cz: oth != null ? oth : gen ? '' : cz, area: /^[A-Z]/.test(area) ? area : '', pri: rows.length + (hand ? 5 : 0) + (p.prec === 'e' ? 2 : p.prec === 'q' ? 1 : 0), sx: 0, sy: 0 });
   }
   out.sort((a, b) => b.pri - a.pri);
   return (G6.pts = out);
@@ -2423,8 +2469,9 @@ function g6Over(){
   if (G6.me){ const s = proj(g6V(G6.me.la, G6.me.lo), 0); if (!G6.meEl){ G6.meEl = document.createElement('div'); G6.meEl.className = 'm6-dot'; $('.g6-ov', el).appendChild(G6.meEl); } G6.meEl.style.display = s ? '' : 'none'; if (s){ G6.meEl.style.transform = `translate3d(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px,0)`; taken.push([s[0] - 9, s[1] - 9, 18, 18]); } }
   if (G6.drop){ const s = proj(g6V(G6.drop.la, G6.drop.lo), 0); if (!G6.dropEl){ G6.dropEl = document.createElement('button'); G6.dropEl.type = 'button'; G6.dropEl.className = 'm6-drop'; G6.dropEl.innerHTML = '<i></i>'; $('.g6-ov', el).appendChild(G6.dropEl); } G6.dropEl._drop = G6.drop; G6.dropEl.style.display = s ? '' : 'none'; if (s){ G6.dropEl.style.transform = `translate3d(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px,0)`; taken.push([s[0] - 12, s[1] - 34, 24, 34]); } }
   else if (G6.dropEl) G6.dropEl.style.display = 'none';
-  // names: Natural Earth from far away, the map's own names closer
+  // names: Natural Earth from far away, the map's own names closer (first the ones this Earth adds)
   const labs = [];
+  for (const L of w6U().labs || []){ if (G6.alt > L[4] || G6.alt < L[5]) continue; const s = proj(L.v || (L.v = g6V(L[2], L[3])), 0); if (!s) continue; const lw = L[1].length * (L[0] === 'k' ? 8.6 : L[0] === 'c' ? 8 : 7) + 8, x = s[0] - lw / 2, y = s[1] - 8; if (hit(x, y, lw, 16)) continue; taken.push([x, y, lw, 16]); labs.push([L[0], L[1], x, y, lw]); }
   const J = G6.earth;
   if (J && G6.alt > 1300){
     const zq = Math.log2(36000 / G6.alt) + 1;
@@ -2574,7 +2621,7 @@ function g6DropSheet(D){
   const km = d => d < 1 ? Math.round(d * 1000 / 10) * 10 + ' m' : d.toFixed(1).replace('.', ',') + ' km';
   g6ShowSheet(`<header style="--c:#ff5a5a"><span class="ic">⚑</span><div><b>Posizione segnata</b><small>${esc(hood || '')}${hood ? ' · ' : ''}${D.la.toFixed(5)}, ${D.lo.toFixed(5)}</small></div><button class="x" type="button" data-a="x" aria-label="Chiudi"><svg class="i"><use href="#i-close"/></svg></button></header>
     <div class="g6-bs"><a class="g6-b" href="https://maps.apple.com/?ll=${D.la},${D.lo}&q=${encodeURIComponent('Posizione segnata')}&z=17" target="_blank" rel="noopener">Apri in Mappe</a><button class="g6-b" type="button" data-a="v3" data-ll="${D.la},${D.lo}">Vista 3D</button></div>
-    ${near.length ? `<h4>Luoghi del 616 qui vicino</h4><div class="g6-list">${near.map(([q, dd]) => `<button type="button" data-k="${esc(q.k)}"><span class="c6-ic" style="--c:${esc(q.col)}">${esc(q.ico)}</span><span><b>${esc(q.nome)}</b><small>${km(dd)} · ${esc((c6Place(q.k) || {}).dove || '')}</small></span></button>`).join('')}</div>` : '<p class="g6-note">Nessun luogo del 616 nel raggio di 5 km.</p>'}`, 'half', { drop: 1 });
+    ${near.length ? `<h4>Luoghi Marvel qui vicino</h4><div class="g6-list">${near.map(([q, dd]) => `<button type="button" data-k="${esc(q.k)}"><span class="c6-ic" style="--c:${esc(q.col)}">${esc(q.ico)}</span><span><b>${esc(q.nome)}</b><small>${km(dd)} · ${esc((c6Place(q.k) || {}).dove || '')}</small></span></button>`).join('')}</div>` : '<p class="g6-note">Nessun luogo Marvel nel raggio di 5 km.</p>'}`, 'half', { drop: 1 });
 }
 
 /* ---- the sheet at the bottom (a panel on the left on a big screen): search, then the place ---- */
@@ -2636,7 +2683,7 @@ function g6Search(q){
   if (G6.earth){ for (const c of G6.earth.p || []){ const s = score(c[0], 2); if (s) Cc.push([s - c[3] * 0.05, c[0], c[2], c[1], 'Città']); } for (const c of G6.earth.c || []){ const s = score(c[0], 2); if (s) Cc.push([s + 0.5, c[0], c[2], c[1], 'Paese']); } }
   Cc.sort((a, b) => b[0] - a[0]);
   let h = '';
-  if (P.length) h += `<h4>Luoghi del 616</h4>` + P.slice(0, 14).map(([, p]) => `<button type="button" data-k="${esc(p.k)}"><span class="c6-ic" style="--c:${esc(C6_COL[p.tipo] || '#999')}">${esc(C6_IC[p.tipo] || '•')}</span><span><b>${esc(p.nome)}</b><small>${esc(p.dove || '')}${p.lat == null ? ' · senza punto' : ''}</small></span></button>`).join('');
+  if (P.length) h += `<h4>Luoghi · ${esc(w6U().nome)}</h4>` + P.slice(0, 14).map(([, p]) => `<button type="button" data-k="${esc(p.k)}"><span class="c6-ic" style="--c:${esc(C6_COL[p.tipo] || '#999')}">${esc(C6_IC[p.tipo] || '•')}</span><span><b>${esc(p.nome)}</b><small>${esc(p.dove || '')}${p.lat == null ? ' · senza punto' : ''}</small></span></button>`).join('');
   if (Tt.length) h += `<h4>Titoli</h4>` + Tt.map(([, t]) => { const nn = c6Rows616(t[0]).filter(r => r.s !== -1).length; return `<button type="button" data-t="${esc(t[0])}"><span class="c6-ic t">${esc(c6Year(t[0]) || '·')}</span><span><b>${esc(t[0])}</b><small>${nn === 1 ? '1 luogo' : nn + ' luoghi'}</small></span></button>`; }).join('');
   if (Cc.length) h += `<h4>Città e paesi</h4>` + Cc.slice(0, 6).map(c => `<button type="button" data-ll="${c[2]},${c[3]}" data-c="${c[4]}"><span class="c6-ic w">◎</span><span><b>${esc(c[1])}</b><small>${c[4]}</small></span></button>`).join('');
   box.innerHTML = h || `<p class="g6-note">Niente con «${esc(q)}».</p>`;
@@ -2675,15 +2722,25 @@ function g6PlaceHtml(k, opt){
   const on = p.lat != null && 'rmi'.includes(p.tipo);
   const maps = p.lat != null ? `<a class="g6-b" href="https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(p.nome)}&z=${p.prec === 'e' ? 17 : p.prec === 'q' ? 14 : p.prec === 'c' ? 11 : 6}" target="_blank" rel="noopener">Apri in Mappe</a>` : '';
   return `<header style="--c:${esc((hand && hand.col) || C6_COL[p.tipo] || '#ed732e')}"><span class="ic">${esc((hand && hand.ico) || C6_IC[p.tipo] || '•')}</span><div><b>${esc(p.nome)}</b><small>${esc(hand && hand.alias ? hand.alias : tipo)}${pr ? ' · ' + esc(pr) : ''}</small></div>${X}</header>
-    <div class="g6-bs top">${opt && opt.back ? '<button class="g6-b" type="button" data-a="back">‹ Elenco</button>' : ''}${on ? '<button class="g6-b go" type="button" data-a="v3">Vista 3D</button>' : ''}${maps}<button class="g6-b" type="button" data-a="cat" data-k="${esc(k)}">Nel catalogo</button></div>
-    <div class="dove">${esc((hand && hand.dove) || p.dove || '')}</div>
+    <div class="g6-bs top">${opt && opt.back ? '<button class="g6-b" type="button" data-a="back">‹ Elenco</button>' : ''}${(w6Btn[k] || []).map((b, i) => `<button class="g6-b go" type="button" data-x="${i}">${esc(b[0])}</button>`).join('')}${on ? '<button class="g6-b go" type="button" data-a="v3">Vista 3D</button>' : ''}${maps}<button class="g6-b" type="button" data-a="cat" data-k="${esc(k)}">Nel catalogo</button></div>
+    ${w6TwinHtml(k)}<div class="dove">${esc((hand && hand.dove) || p.dove || '')}</div>
     ${hand && hand.testo ? `<p>${esc(hand.testo)}</p>` : ''}
     ${rowsH ? `<h4>Nei titoli</h4><div class="g6-rows">${rowsH}</div>` : ''}
     ${cis.length ? `<h4>Personaggi</h4><div class="chips">${cis.map(ci => `<button type="button" data-c="${ci}">${esc(CARDS.cards[ci].n)}</button>`).join('')}</div>` : ''}
     ${p.fonte ? `<p class="g6-note">Posizione: ${esc(p.fonte)}</p>` : ''}`;
 }
+// the same place on another Earth: the pairs written in the catalogue (tools/catalogo/gemelli.txt), and whatever stands on the same spot
+function w6Twins(k){
+  const D = C6.data, p = D && c6Place(k); if (!p) return []; const me = c6Uni(p.zona), out = new Map();
+  for (const g of D.gemelli || []) if (g.includes(k)) for (const q of g) if (q !== k) out.set(q, 0);
+  const said = new Set([...out.keys()].map(q => D.luoghi[q] && c6Uni(D.luoghi[q][2])));
+  if (p.lat != null && (p.prec === 'e' || p.prec === 'q')) for (const q of Object.keys(D.luoghi)){ const L = D.luoghi[q], u = c6Uni(L[2]); if (u === me || L[4] == null || !w6Has(u) || said.has(u) || (L[6] !== 'e' && L[6] !== 'q')) continue; const d = g6Km([p.lat, p.lon], [L[4], L[5]]); if (d < 0.06) out.set(q, d); }
+  return [...out.keys()].map(c6Place).filter(q => q && q.lat != null && c6Uni(q.zona) !== me && w6Has(c6Uni(q.zona)) && c6Where(q.k).some(r => r.s !== -1));
+}
+const w6Btn = {}; // more buttons for a place: key → [[text, what it does]]
+function w6TwinHtml(k){ const T = w6Twins(k); return T.length ? `<div class="w6-tw"><small>Lo stesso posto su un'altra Terra</small>${T.map(q => `<button type="button" data-tw="${esc(q.k)}"><i>${esc(c6Uni(q.zona))}</i><span>${esc(q.nome)}</span></button>`).join('')}</div>` : ''; }
 // how close to come to a place: a building from just above the roofs, a city from higher up
-const g6AltFor = p => { const m = w6Hand(p.k) && w6Hand(p.k).modello; return m === 'tiamut' ? 24 : m === 'raft' ? 1.4 : g6AltFor0(p); };
+const g6AltFor = p => { const m = w6Hand(p.k) && w6Hand(p.k).modello; return m && M6_VIEW(m).alt ? M6_VIEW(m).alt : m === 'tiamut' ? 24 : m === 'raft' ? 1.4 : g6AltFor0(p); };
 const g6AltFor0 = p => p.prec === 'e' ? (w6Hand(p.k) && w6Hand(p.k).modello === 'tower' ? 1.3 : 0.6) : p.prec === 'q' ? 2.4 : p.prec === 'c' ? 14 : 420;
 function g6Sel(k, fly){
   const p = c6Place(k); if (!p) return;
@@ -2721,11 +2778,14 @@ function g6List(items){
 function g6PanelClick(b){
   const a = b.dataset.a;
   if (a === 'x'){ g6SheetHome(); return; }
+  if (b.dataset.x != null){ const q = G6.sel && w6Btn[G6.sel.k]; if (q && q[+b.dataset.x]) q[+b.dataset.x][1](); return; }
+  if (b.dataset.tw){ const q = c6Place(b.dataset.tw); if (q && window.w6To) w6To(c6Uni(q.zona), { k: q.k, stay: true }); return; }
   if (a === 'cat' && b.dataset.k){ c6OpenPlace(b.dataset.k); return; }
   if (a === 'back' && G6.list){ if (G6.list.t) g6Title(G6.list.t); else g6List(G6.list.keys.map(k => g6Points().find(p => p.k === k)).filter(Boolean)); return; }
   if (a === 'v3'){
     const p = b.dataset.ll ? { lat: +b.dataset.ll.split(',')[0], lon: +b.dataset.ll.split(',')[1], prec: 'e', k: '' } : G6.sel && c6Place(G6.sel.k);
     const fm = p && p.k && w6Hand(p.k) && w6Hand(p.k).modello;
+    if (p && p.lat != null && M6_VIEW(fm).v3){ const V = M6_VIEW(fm).v3; g6Go(V[3] ? { lat: V[3][0], lon: V[3][1] } : p, V[0], { tilt: Math.min(V[1], g6MaxTilt(V[0])), head: V[2] != null ? V[2] : G6.head }); return; }
     if (p && p.lat != null && (fm === 'tiamut' || fm === 'raft')){ const alt = fm === 'tiamut' ? 13 : 0.5; g6Go(p, alt, { tilt: Math.min(fm === 'tiamut' ? 1.24 : 1.05, g6MaxTilt(alt)), head: fm === 'tiamut' ? 0 : G6.head + (Math.abs(G6.tc) < 0.3 ? 0.5 : 0) }); return; }
     if (p && p.lat != null){ const alt = p.prec === 'e' ? (w6Hand(p.k) && w6Hand(p.k).modello === 'tower' ? 0.9 : 0.42) : p.prec === 'q' ? 1.2 : Math.min(G6.alt, 6); g6Go(p, alt, { tilt: Math.min(1.12, g6MaxTilt(alt)), head: G6.head + (Math.abs(G6.tc) < 0.3 ? 0.5 : 0) }); }
     return;
@@ -2740,12 +2800,12 @@ async function g6Show(target){
   const el = W6.el;
   try {
     W6.mode = 'globe'; el.classList.add('globe');
-    if (!G6.built){ el.classList.add('loading'); $('.w6-load b', el).textContent = 'Terra-616'; w6Prog(0.2, 'Preparo il globo…'); await g6Build(); }
+    if (!G6.built){ el.classList.add('loading'); w6Prog(0.2, 'Preparo il globo…'); await g6Build(); }
     $('.w6-osm', el).textContent = G6.src;
     G6.pts = null; G6.dirty = 3; G6.lastF = 0; g6Info(); g6SheetHome(true);
     const p = target && target.k && C6.data ? c6Place(target.k) : null;
-    if (p && p.lat != null){ if (!G6.seen){ G6.seen = true; g6Apply(); Object.assign(G6, { lat: p.lat - 8, lon: p.lon - 25, alt: g6FitAlt(), head: 0, auto: true }); } setTimeout(() => g6Sel(target.k, true), 50); }
-    else if (!G6.seen){ G6.seen = true; g6Apply(); const fa = g6FitAlt(); Object.assign(G6, { lat: 30, lon: -35, alt: fa * 1.25, head: 0, auto: true }); if (!reduced()) g6FlyTo({ lat: 36, lon: -58, alt: fa, head: 0 }, 2400); else Object.assign(G6, { lat: 36, lon: -58, alt: fa });
+    if (p && p.lat != null){ if (!G6.seen){ G6.seen = true; g6Apply(); Object.assign(G6, { lat: p.lat - 8, lon: p.lon - 25, alt: g6FitAlt(), head: 0, auto: true }); } setTimeout(() => g6Sel(target.k, !target.stay), 50); }
+    else if (!G6.seen){ G6.seen = true; g6Apply(); const fa = g6FitAlt(); const at = w6U().at || [36, -58]; Object.assign(G6, { lat: at[0] - 6, lon: at[1] + 23, alt: fa * 1.25, head: 0, auto: true }); if (!reduced()) g6FlyTo({ lat: at[0], lon: at[1], alt: fa, head: 0 }, 2400); else Object.assign(G6, { lat: at[0], lon: at[1], alt: fa });
       setTimeout(() => { if (W6.on) w6Chip(COARSE ? 'Trascina per spostarti · pizzica per avvicinarti fino alla strada · due dita su e giù per inclinare · tocco lungo per segnare un punto' : 'Trascina per spostarti · rotella per avvicinarti fino alla strada · tasto destro (o Maiusc) per girare e inclinare', 7000); }, 900); }
     el.classList.remove('loading'); await w6Fade(false);
   } catch (e){
@@ -2786,7 +2846,7 @@ const c6Unis = () => [['616', 'Terra-616'], ...C6.data.zone.filter(z => z[3]).ma
 const c6UniName = u => (c6Unis().find(x => x[0] === u) || [u, 'Terra-' + u])[1];
 const c6Filt = () => !!(C6.q || C6.tipi.size || C6.st || C6.uni !== '616');
 const c6InU = r => !!C6.q || c6Uni(r.p.zona) === C6.uni; // a search looks everywhere
-const c6Rows616 = t => c6Rows(t).filter(r => c6Uni(r.p.zona) === '616');
+const c6Rows616 = t => c6Rows(t).filter(r => c6Uni(r.p.zona) === W6.uni); // the rows of the Earth you are on
 function c6Row(t, k, nota0, added, s0){
   const id = t + '|' + k, n = c6G('n', id), us = c6G('s', id), s = us != null ? us : s0 || 0, raw = n != null ? n : nota0;
   return { t, k, id, p: c6Place(k), nota: raw.replace(/^\?\s*/, ''), nota0: nota0.replace(/^\?\s*/, ''), s, s0: s0 || 0, dv: !s && raw.startsWith('?'), added, edited: n != null };
@@ -2823,7 +2883,7 @@ function c6SetUni(u){
   C6.uni = c6Unis().some(x => x[0] === u) ? u : '616'; C6.shut.clear();
   $('.c6-tt small', C6.el).textContent = c6UniName(C6.uni) + (C6.uni === '616' ? ' · luoghi e posizioni' : ' · luoghi');
 }
-async function c6OpenPlace(k){ await c6Open(); if (C6.on && c6Place(k)) c6Edit({ k }); }
+async function c6OpenPlace(k){ const p = C6.data && c6Place(k); await c6Open(undefined, p ? c6Uni(p.zona) : '616'); if (C6.on && c6Place(k)) c6Edit({ k }); }
 function c6Close(){ if (C6.ed) c6EdClose(); C6.on = false; if (C6.el) C6.el.hidden = true; if (W6.on){ W6.dirty = 2; G6.dirty = 3; G6.pts = null; } }
 window.__c6 = C6; window.__c6open = c6Open; window.__c6edits = () => doc && doc.cat616; // per le prove nel sandbox
 function c6Dom(){
@@ -2872,7 +2932,7 @@ function c6Pass(r){
     case 'ok': return r.s === 1;
     case 'no': return r.s === -1;
     case 'me': return r.added || r.edited || r.p.fixed;
-    case 'np': return 'rmi'.includes(r.p.tipo) && r.p.lat == null && c6Uni(r.p.zona) === '616';
+    case 'np': return 'rmi'.includes(r.p.tipo) && r.p.lat == null && w6Has(c6Uni(r.p.zona));
     case 'pr': return 'rmi'.includes(r.p.tipo) && r.p.lat != null && (r.p.prec === 'c' || r.p.prec === 'r');
   }
   return true;
@@ -2969,13 +3029,13 @@ function c6EdRender(){
       <label>Dove<input data-f="dove" value="${esc(p.dove)}" autocomplete="off"></label>
       <div class="c6-2"><label>Tipo<select data-f="tipo">${c6Opts(p.tipo, tipi)}</select></label><label>Zona<select data-f="zona">${c6Opts(p.zona, zone)}</select></label></div>
       <p class="c6-hint">Nome, dove, tipo, zona e posizione valgono in tutti i titoli in cui compare.</p>
-      ${'rmix'.includes(p.tipo) && c6Uni(p.zona) === '616' ? `<div class="c6-geo"><h4>Posizione sulla Terra</h4>${geo ? `<p><b>${esc(geo)}</b>${p.prec ? ` · ${esc(C6_PREC[p.prec] || p.prec)}` : ''}</p>` : '<p><b>Nessun punto</b></p>'}${p.fonte ? `<p class="c6-hint">${esc(p.fonte)}</p>` : ''}
+      ${'rmix'.includes(p.tipo) && w6Has(c6Uni(p.zona)) ? `<div class="c6-geo"><h4>Posizione sulla Terra</h4>${geo ? `<p><b>${esc(geo)}</b>${p.prec ? ` · ${esc(C6_PREC[p.prec] || p.prec)}` : ''}</p>` : '<p><b>Nessun punto</b></p>'}${p.fonte ? `<p class="c6-hint">${esc(p.fonte)}</p>` : ''}
         ${geo ? `<a class="c6-big c6-maps" href="https://maps.apple.com/?ll=${p.lat},${p.lon}&q=${encodeURIComponent(p.nome)}&z=${p.prec === 'e' ? 17 : p.prec === 'q' ? 14 : p.prec === 'c' ? 11 : 6}" target="_blank" rel="noopener">Apri in Mappe</a>` : ''}
         <label>Correggi la posizione<input data-f="ll" inputmode="decimal" placeholder="lat, lon (es. 40.7484, -73.9857) o un link di Mappe" value="${p.llFix || (p.mine && p.lat != null) ? esc(p.lat + ', ' + p.lon) : ''}" autocomplete="off"></label></div>` : ''}
       ${r && !r.added && (r.edited || r.s !== r.s0) ? '<button type="button" class="c6-reset" data-e="reset">↺ Questa voce come nel catalogo</button><br>' : ''}
       ${p.fixed ? '<button type="button" class="c6-reset" data-e="resetp">↺ Luogo come nel catalogo (nome, dove, posizione)</button>' : ''}
       ${where.length ? `<h4>Compare in ${where.length === 1 ? '1 titolo' : where.length + ' titoli'}</h4><div class="c6-wh">${where.map(w => `<button type="button" data-e="go" data-t="${esc(w.t)}" class="${w.t === ctx.t ? 'cur' : ''}${w.s === 1 ? ' ok' : w.s === -1 ? ' no' : ''}"><em>${esc(c6Year(w.t))}</em>${esc(w.t)}</button>`).join('')}</div>` : ''}
-      ${'rmi'.includes(p.tipo) && p.lat != null ? '<button type="button" class="c6-big" data-e="fly">Vedi nel Mondo 616</button>' : ''}`;
+      ${'rmi'.includes(p.tipo) && p.lat != null && w6Has(c6Uni(p.zona)) ? `<button type="button" class="c6-big" data-e="fly">Vedi nel Mondo ${esc(c6Uni(p.zona))}</button>` : ''}`;
   }
   box.innerHTML = h; box.hidden = false; box.scrollTop = 0;
 }
@@ -3077,6 +3137,7 @@ async function c6Fly(k){
   c6Close();
   if (!W6.on){ await w6Open({ k }); return; }
   if (W6.busy) return;
+  { const u = c6Place(k) && c6Uni(c6Place(k).zona); if (u && u !== W6.uni && w6Has(u) && window.w6To){ w6To(u, { k }); return; } }
   g6Sel(k, true);
 }
 // keys: Esc closes the sheet, then the catalogue; nothing reaches the map below while it is open

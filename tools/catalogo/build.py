@@ -194,6 +194,17 @@ def main():
     # posizioni (geo.txt + risultati di OpenStreetMap in geo-osm.json)
     log = posizioni(luoghi, {z[0] for z in zone if len(z) > 3})
     open(os.path.join(HERE, 'geo-log.txt'), 'w', encoding='utf-8').write('\n'.join(log) + '\n')
+    # lo stesso posto su Terre diverse
+    gem, gp = [], os.path.join(HERE, 'gemelli.txt')
+    if os.path.exists(gp):
+        for l in open(gp, encoding='utf-8'):
+            g = l.split() if l.strip() and not l.startswith('#') else []
+            if g:
+                errs += [f'gemelli.txt: luogo sconosciuto {k}' for k in g if k not in luoghi]
+                gem.append(g)
+        if errs:
+            print('\n'.join(errs))
+            sys.exit(1)
     # in ordine di uscita, come sulla mappa
     titoli.sort(key=lambda t: (prods[t[0]][2], t[0]))
     out = {
@@ -201,7 +212,7 @@ def main():
         'nota': "Luoghi del 616 titolo per titolo: bozza di Claude corretta dall'utente (novembre 2026). Le note che cominciano con '?' "
                 "sono da verificare. luoghi[k] = [nome, dove, zona, tipo, lat, lon, precisione, fonte della posizione]; "
                 "voci [k, nota, 1 se confermata]. Le correzioni fatte nell'app restano in map.json (cat616) finché non vengono riportate qui.",
-        'tipi': TIPI, 'zone': zone, 'luoghi': luoghi, 'titoli': titoli,
+        'tipi': TIPI, 'zone': zone, 'luoghi': luoghi, 'titoli': titoli, 'gemelli': gem,
     }
     dst = os.path.join(ROOT, 'data', 'catalogo616.json')
     with open(dst, 'w', encoding='utf-8') as f:

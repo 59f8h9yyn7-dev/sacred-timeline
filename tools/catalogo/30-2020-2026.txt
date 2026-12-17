@@ -105,13 +105,18 @@ delmar | Peter ci passa nel finale.
 +chicago-marc | Casa d'infanzia di Marc | Chicago | chi | m | 41.85,-87.65 | c | La morte del fratello Randall.
 
 == Doctor Strange nel Multiverso della Follia
-! Gli universi 838 e gli altri attraversati nel film non sono il 616: qui solo i luoghi del 616.
+! La Terra-838 ha i suoi luoghi nel proprio universo.
 +chiesa-matrimonio | Matrimonio di Christine | chiesa di Manhattan | nyc-mid | m | - | - | Strange al matrimonio; poi Gargantos.
 +midtown-gargantos | Strade di Midtown | Manhattan | nyc-mid | r | 40.757,-73.980 | q | Strange e Wong contro Gargantos; arriva America Chavez.
 +wanda-frutteto | Frutteto di Wanda | il rifugio (con l'illusione di Westview) | nj | m | - | - | Strange chiede aiuto a Wanda.
 kamar-taj | Wanda attacca Kamar-Taj.
 +wundagore | Monte Wundagore | Transia (inventata) | europa | i | 45.8,19.5 | r | Il trono di Chthon; Wanda distrugge il Darkhold.
 sanctum | Strange torna a casa; il terzo occhio.
++ny-838 | New York della Terra-838 | Manhattan | u838 | m | - | - | Strange e America Chavez ci arrivano saltando da un universo all'altro.
++memory-lane | Memory Lane | New York, strada non detta | u838 | m | - | - | Strange sale sulla pedana e rivede un ricordo con Christine.
++sanctum-838 | Sanctum Sanctorum | 177A Bleecker Street, Greenwich Village | u838 | m | - | - | Davanti c'è la statua dello Strange di questa Terra; ad accoglierli è Mordo.
++illuminati-838 | Quartier generale degli Illuminati | luogo non detto | u838 | m | - | - | Strange viene processato; Wanda arriva e uccide gli Illuminati.
++wanda-838 | Casa di Wanda | luogo non detto | u838 | m | - | - | La Wanda di questa Terra ci vive con Billy e Tommy.
 
 == Ms. Marvel
 +jersey-city | Jersey City | New Jersey (casa dei Khan, Circle Q, moschea) | nj | r | 40.7178,-74.0431 | c | La vita di Kamala tra scuola, famiglia e moschea.

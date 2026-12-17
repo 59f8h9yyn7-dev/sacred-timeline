@@ -1,0 +1,53 @@
+# Titoli che si svolgono su altre Terre (dicembre 2026): ogni luogo sta nel suo universo, quello della mappa dell'utente
+# (i film degli X-Men sono 41578; Deadpool è 10005). Da controllare dall'utente nel catalogo.
+
+== I Fantastici Quattro: Gli inizi
+baxter-828 | Qui vivono Reed, Sue, Ben e Johnny, poi anche Franklin.
++excelsior-rampa | Rampa di lancio dell'Excelsior | accanto al Baxter Building, vista dall'East River | u828 | m | - | - | Da qui partono per lo spazio a cercare Galactus.
++times-sq-828 | Times Square | Manhattan | u828 | m | - | - | Silver Surfer annuncia Galactus; alla fine qui c'è l'ultimo ponte di teletrasporto, la trappola per lui.
++yancy-828 | Yancy Street | Lower East Side, Manhattan | u828 | m | - | - | Ben torna nel quartiere dov'è cresciuto, vicino alla sinagoga.
++subterranea | Subterranea | sotto New York, il regno di Mole Man | u828 | i | - | - | La città si rifugia qui mentre arriva Galactus.
++future-foundation | Future Foundation | luogo non detto | u828 | m | - | - | ? Sue riunisce le nazioni del mondo; il posto della Latveria resta vuoto.
++galactus-nave | Nave di Galactus | nello spazio | u828 | s | - | - | I Fantastici Quattro scoprono che Galactus vuole il figlio di Sue.
+
+== Deadpool
++sister-margaret | Sister Margaret's | il bar dei mercenari, città non detta | u10005 | m | - | - | Il locale di Weasel, dove Wade conosce Vanessa.
++ajax-lab | Laboratorio di Ajax | luogo non detto | u10005 | m | - | - | Francis tortura Wade finché la mutazione non si attiva.
++dp-autostrada | Cavalcavia dell'autostrada | città non detta | u10005 | m | - | - | Wade ferma il convoglio di Francis; arrivano Colosso e Testata Mutante Negasonica.
+x-mansion | Wade ci va a cercare aiuto per salvare Vanessa.
++dp-rottami | Cimitero delle navi | luogo non detto | u10005 | m | - | - | Lo scontro finale per liberare Vanessa.
+
+== Deadpool 2
++wade-vanessa | Appartamento di Wade e Vanessa | città non detta | u10005 | m | - | - | Vanessa viene uccisa la sera del loro anniversario.
+x-mansion | Colosso porta qui Wade per rimetterlo in piedi.
++essex-house | Essex House | l'istituto per giovani mutanti | u10005 | m | - | - | Russell perde il controllo davanti all'istituto; alla fine ci torna per vendicarsi.
++icebox | Icebox | la prigione per mutanti | u10005 | m | - | - | Wade e Russell sono rinchiusi con i collari; Cable attacca.
+
+== Deadpool & Wolverine
++drivemax | DriveMax | concessionaria di auto usate, città non detta | u10005 | m | - | - | Wade ci lavora con Peter dopo aver smesso di essere Deadpool.
++wade-al | Appartamento di Al e Wade | città non detta | u10005 | m | - | - | La festa di compleanno di Wade, interrotta dalla TVA.
++logan-tomba | Tomba di Logan | Nord Dakota | u10005 | r | - | - | ? Wade dissotterra Logan e combatte gli agenti della TVA con il suo scheletro.
+tva | Paradox vuole eliminare in fretta la Terra di Wade.
++vuoto-tva | Il Vuoto | alla fine del tempo, dove la TVA butta ciò che pota | uvuoto | d | - | - | Wade e Logan ci finiscono insieme.
++cassandra-covo | Covo di Cassandra Nova | nel Vuoto, dentro un'armatura gigante di Ant-Man | uvuoto | d | - | - | La base da cui Cassandra comanda i dimenticati.
++resistenza-vuoto | Rifugio della Resistenza | nel Vuoto | uvuoto | d | - | - | Elektra, Blade, Gambit e X-23 si nascondono qui.
+
+== X-Men
++x-mansion-41578 | X-Mansion | la scuola del Professor X, Westchester, Stato di New York | u41578 | m | - | - | Xavier accoglie Logan e Rogue.
++meridian | Casa di Rogue | Meridian, Mississippi | u41578 | r | - | - | Rogue scopre i suoi poteri con un bacio.
++laughlin-city | Bar di Laughlin City | Alberta, Canada | u41578 | i | - | - | Rogue incontra Logan, che combatte nella gabbia.
++westchester-staz | Stazione di Westchester | Stato di New York | u41578 | m | - | - | Magneto rapisce Rogue.
++liberta-41578 | Statua della Libertà | Liberty Island | u41578 | m | - | - | Magneto vuole usare Rogue per alimentare la sua macchina: lo scontro finale.
+
+== X2
++casa-bianca-41578 | Casa Bianca | Washington | u41578 | r | - | - | Nightcrawler attacca il presidente.
+x-mansion-41578 | Gli uomini di Stryker assaltano la scuola di notte.
++drake-casa | Casa dei Drake | Boston | u41578 | m | - | - | Bobby dice ai genitori di essere un mutante.
++alkali-lake | Alkali Lake | Montagne Rocciose canadesi | u41578 | i | - | - | La base di Stryker sotto la diga; Jean si sacrifica.
+
+== X-Men: Conflitto finale
+alkali-lake | Scott ci torna e ritrova Jean.
++jean-casa | Casa di Jean Grey | luogo non detto | u41578 | m | - | - | Jean uccide Xavier.
+x-mansion-41578 | Il funerale di Xavier.
++golden-gate-41578 | Golden Gate Bridge | San Francisco | u41578 | m | - | - | Magneto lo strappa dalle sponde e lo porta fino ad Alcatraz.
++alcatraz-41578 | Alcatraz | i laboratori Worthington, baia di San Francisco | u41578 | m | - | - | Qui si produce la cura; la battaglia finale.

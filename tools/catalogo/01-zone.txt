@@ -1,7 +1,8 @@
 # Catalogo dei luoghi del Mondo 616 — sorgente (bozza di Claude, novembre 2026).
 # build.py legge in ordine i .txt di questa cartella che cominciano con due cifre e scrive data/catalogo616.json.
 #
-# Z chiave | nome della zona | area [| universo, se non è il 616: i suoi luoghi si vedono solo nel catalogo di quell'universo]
+# Z chiave | nome della zona | area [| universo, se non è il 616: i suoi luoghi stanno nel catalogo e, se hanno un punto in geo.txt, nella Terra di quell'universo]
+# Lo stesso posto su Terre diverse: gemelli.txt (una riga per gruppo di chiavi); due luoghi nello stesso punto sono gemelli da soli.
 # == Titolo                         (esatto come in data/cards.json)
 # ! nota sul titolo
 # +chiave | nome | dove | zona | tipo | lat,lon | precisione | nota per questo titolo   (luogo nuovo)
@@ -38,6 +39,9 @@ Z dimensioni | Altre dimensioni e regni | —
 Z mezzi | Basi mobili e astronavi | —
 Z u828 | Terra-828 | Altri universi | 828
 Z u10005 | Terra-10005 | Altri universi | 10005
+Z u838 | Terra-838 | Altri universi | 838
+Z u41578 | Terra-41578 | Altri universi | 41578
 Z u1127 | Terra-1127 | Altri universi | 1127
 Z utva | TVA e Fine del Tempo | Altri universi | TVA
+Z uvuoto | Il Vuoto | Altri universi | VUOTO
 Z ubw | Battleworld | Altri universi | BW
