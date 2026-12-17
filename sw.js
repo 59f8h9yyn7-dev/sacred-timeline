@@ -1,7 +1,7 @@
 // Sacred Timeline — offline cache. Cambiare VERSION a ogni aggiornamento dell'app.
-const VERSION = 'v23';
+const VERSION = 'v24';
 const CORE = `core-${VERSION}`, RUN = 'run';
-const PRE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.module.min.js', `app/mondi-${VERSION.slice(1)}.js`, `app/doomsday-${VERSION.slice(1)}.js`, 'data/map.json', 'data/chrono.json', 'data/cards.json', 'sky/sky.json', 'icons/marvel-192.png', 'data/world/index.json', 'data/luoghi616.json', 'data/catalogo616.json'];
+const PRE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.module.min.js', `app/mondi-${VERSION.slice(1)}.js`, `app/doomsday-${VERSION.slice(1)}.js`, `app/ddmondi-${VERSION.slice(1)}.js`, 'app/terra-v1.webp', 'app/notte-v1.webp', 'th/mini.webp', 'th/mini2.webp', 'th/mini3.webp', 'data/map.json', 'data/chrono.json', 'data/cards.json', 'sky/sky.json', 'icons/marvel-192.png', 'data/world/index.json', 'data/luoghi616.json', 'data/catalogo616.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CORE).then(c => Promise.all(PRE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('core-') && k !== CORE).map(k => caches.delete(k)))).then(() => caches.open(RUN)).then(c => c.keys().then(ks => Promise.all(ks.filter(k => /\/app\/\w+-\d+\.js$/.test(new URL(k.url).pathname) && !k.url.endsWith(`-${VERSION.slice(1)}.js`)).map(k => c.delete(k))))).then(() => self.clients.claim())); });
 const fresh = (req, ms) => new Promise((ok, no) => { const t = setTimeout(() => no('timeout'), ms); fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); no(e); }); });

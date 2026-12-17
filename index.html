@@ -350,7 +350,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .rail .tb[disabled]{opacity:.3;cursor:default;background:none}
 .rail .sep{height:1px;background:var(--rule);margin:4px 6px}
 .rail .tb .k{position:absolute;right:3px;bottom:2px;font:500 9px/1 var(--font-mono);opacity:.55}
-.tip{position:absolute;z-index:50;pointer-events:none;background:var(--ink);color:#120e0e;font:600 12px/1 var(--font-ui);padding:6px 8px;border-radius:6px;white-space:nowrap}
+.tip{position:absolute;z-index:50;pointer-events:none;background:var(--ink);color:var(--hull);font:600 12px/1 var(--font-ui);padding:6px 8px;border-radius:6px;white-space:nowrap}
 .toolhint{position:absolute;z-index:20;left:50%;transform:translateX(-50%);top:12px;background:rgb(var(--hu) / .94);border:1px solid var(--rule);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--ink-2);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .toolhint b{color:var(--ink);font-weight:600}
 
@@ -388,7 +388,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------- misc ---------- */
 .banner{position:absolute;z-index:25;left:50%;transform:translateX(-50%);top:12px;display:flex;align-items:center;gap:10px;background:var(--hull);border:1px solid var(--flare);border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 14px 40px rgba(0,0,0,.55);max-width:calc(100% - 32px);flex-wrap:wrap}
-.toast{position:absolute;z-index:45;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#140f0f;font-weight:600;padding:9px 14px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
+.toast{position:absolute;z-index:45;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--hull);font-weight:600;padding:9px 14px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);z-index:5}
 .loading b{font:800 30px/1 var(--font-display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
 .loading .ldbar{width:180px;height:2px;background:var(--rule);overflow:hidden;border-radius:2px}
@@ -1917,7 +1917,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '23'; // same number as VERSION in sw.js and the files in app/
+const APPV = '24'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1946,7 +1946,7 @@ const needApp = n => APPS[n] || (APPS[n] = new Promise((ok, no) => {
   s.onload = () => ok(true); s.onerror = () => { delete APPS[n]; s.remove(); no(new Error('app/' + n)); };
   document.head.appendChild(s);
 }));
-const needMondi = () => needApp('mondi');
+const needMondi = () => needApp('mondi').then(() => Promise.all([needApp('doomsday'), needApp('ddmondi')]).catch(() => {}));
 const hook = (k, ...a) => { for (const f of HOOK[k]) { try { f(...a); } catch (e) { console.error(e); } } };
 let frameMiss = -1;
 

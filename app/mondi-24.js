@@ -159,7 +159,7 @@ function m3Build(){
   const scene = M3.scene;
   const mat = (o) => { const m = new T.ShaderMaterial(o); W.mats.push(m); return m; };
   const add = o => { scene.add(o); W.objs.push(o); return o; };
-  const common = { uT: { value: 0 }, uSw: { value: 1 }, uFog: { value: 1 / (4300 * 4300) }, uFogC: { value: new T.Color(0.01, 0.045, 0.06) }, uGrow: { value: 1 } };
+  const common = { uT: { value: 0 }, uSw: { value: 1 }, uFog: { value: 1 / (4300 * 4300) }, uFogC: { value: new T.Color(0.01, 0.045, 0.06) }, uGrow: { value: 1 }, uDead: { value: 0 }, uBeat: { value: 9 } };
   W.u = common;
   /* the tree: trunk of braided time, roots with the six Stones, limbs, twigs, rings of the years */
   const B = { pos: [], nrm: [], col: [], grow: [], dist: [], idx: [] }, H = L.H;
@@ -223,11 +223,15 @@ function m3Build(){
     attribute vec3 aCol; attribute float aGrow; attribute float aDist; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog;
     void main(){ vec3 p = position + sway(position); vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; vCol = aCol; vGrow = aGrow; vDist = aDist;
       float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `${M3_FOG} uniform float uT; uniform float uGrow; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog;
+    fragmentShader: `${M3_FOG} uniform float uT; uniform float uGrow; uniform float uDead; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog;
     void main(){ if (vGrow > uGrow) discard; vec3 n = normalize(vN), v = normalize(vV); float rim = pow(1.0 - abs(dot(n, v)), 2.0);
       float sap = pow(max(0.0, sin(vDist * 0.016 - uT * 1.6)), 28.0);
       float front = (1.0 - smoothstep(0.0, 0.025, uGrow - vGrow)) * step(uGrow, 0.995);
       vec3 c = vCol * (0.26 + 0.95 * rim) + vCol * sap * 0.85 + vec3(1.0, 0.95, 0.85) * front * 1.6;
+      float dd = uDead * 1.14 - 0.07, dead = smoothstep(vGrow - 0.06, vGrow + 0.06, dd), edge = dead * (1.0 - dead) * 4.0;
+      c += (vCol * 0.9 + vec3(0.1, 0.55, 0.28)) * exp(-pow((vGrow - uBeat) * 13.0, 2.0)) * (1.0 - dead) * 0.9;
+      c = mix(c, vec3(0.2, 0.175, 0.165) * (0.4 + 1.25 * rim), dead) + vec3(1.0, 0.38, 0.1) * edge * (0.75 + 0.25 * sin(vDist * 0.09 + uT * 5.0));
+      c += vec3(0.9, 0.2, 0.05) * dead * pow(max(0.0, sin(vDist * 0.023 + uT * 0.5)), 60.0) * 0.5;
       gl_FragColor = vec4(mix(c, uFogC, vFog * 0.8), 1.0); }` })));
   tree.frustumCulled = false;
   /* stars: instanced spheres + camera-facing glows */
@@ -263,8 +267,8 @@ function m3Build(){
     for (let k = 0, n = COARSE ? [3000, 1500, 800, 800][M3.lite] : 8000; k < n; k++) leaf(inDome(), 40, 0.78, 1);
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(LP, 3)); lg.setAttribute('aCol', new T.Float32BufferAttribute(LC, 3)); lg.setAttribute('aA', new T.Float32BufferAttribute(LA, 3));
     const leaves = add(new T.Points(lg, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aCol; attribute vec3 aA; varying vec3 vCol; varying float vA;
-        void main(){ vec3 p = position + sway(position) + 6.0 * vec3(sin(uT * 0.4 + aA.y * 3.0), cos(uT * 0.33 + aA.y * 5.0), sin(uT * 0.27 + aA.y * 7.0)); vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = (0.55 + 0.45 * sin(uT * (0.5 + fract(aA.y) * 1.2) + aA.y * 5.0)) * smoothstep(aA.z - 0.1, aA.z + 0.05, uGrow) * exp(-fd * fd * uFog); vCol = aCol; gl_PointSize = clamp(aA.x * 640.0 / -mv.z, 1.2, 14.0); gl_Position = projectionMatrix * mv; }`,
+      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uDead; attribute vec3 aCol; attribute vec3 aA; varying vec3 vCol; varying float vA;
+        void main(){ float dd = smoothstep(aA.z - 0.14, aA.z + 0.22, uDead * 1.3 - 0.1 - fract(aA.y * 3.7) * 0.08); vec3 p = position + sway(position) + vec3(sin(aA.y * 9.0 + dd * 5.0) * 130.0, -dd * (500.0 + 900.0 * fract(aA.y * 1.9)), cos(aA.y * 7.0 + dd * 4.0) * 130.0) * dd + 6.0 * vec3(sin(uT * 0.4 + aA.y * 3.0), cos(uT * 0.33 + aA.y * 5.0), sin(uT * 0.27 + aA.y * 7.0)); vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = (0.55 + 0.45 * sin(uT * (0.5 + fract(aA.y) * 1.2) + aA.y * 5.0)) * smoothstep(aA.z - 0.1, aA.z + 0.05, uGrow) * exp(-fd * fd * uFog) * (1.0 - smoothstep(0.55, 1.0, dd)); vCol = mix(aCol, vec3(0.5, 1.0, 0.62), dd * 0.8); gl_PointSize = clamp(aA.x * 640.0 / -mv.z, 1.2, 14.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying vec3 vCol; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float g = exp(-r * r * 3.0); gl_FragColor = vec4((vCol + 0.15) * g * vA, 1.0); }` })));
     leaves.frustumCulled = false; }
   /* planets, moons and rings */
@@ -357,9 +361,9 @@ function m3Build(){
   const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.Float32BufferAttribute(MT.a, 3)); mg.setAttribute('aB', new T.Float32BufferAttribute(MT.b, 3)); mg.setAttribute('aCc', new T.Float32BufferAttribute(MT.c, 3)); mg.setAttribute('aD', new T.Float32BufferAttribute(MT.d, 3));
   mg.setAttribute('aS', new T.Float32BufferAttribute(MT.s, 3)); mg.setAttribute('aCol', new T.Float32BufferAttribute(MT.col, 3)); mg.setAttribute('aG', new T.Float32BufferAttribute(MT.g, 1));
   const motes = add(new T.Points(mg, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aB; attribute vec3 aCc; attribute vec3 aD; attribute vec3 aS; attribute vec3 aCol; attribute float aG; varying vec3 vCol; varying float vA;
+    vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aB; attribute vec3 aCc; attribute vec3 aD; attribute vec3 aS; attribute vec3 aCol; attribute float aG; uniform float uDead; varying vec3 vCol; varying float vA;
       void main(){ float t = fract(uT * aS.x + aS.y), u = 1.0 - t; vec3 p = position * u * u * u + aB * 3.0 * u * u * t + aCc * 3.0 * u * t * t + aD * t * t * t; p += sway(p);
-        vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = sin(3.1416 * t) * smoothstep(aG, aG + 0.08, uGrow) * exp(-fd * fd * uFog); vCol = aCol;
+        vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = sin(3.1416 * t) * smoothstep(aG, aG + 0.08, uGrow) * exp(-fd * fd * uFog) * (1.0 - smoothstep(aG * 0.6, aG * 0.6 + 0.15, uDead)); vCol = aCol;
         gl_PointSize = clamp(aS.z * 420.0 / -mv.z, 1.0, 9.0); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vCol; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float g = exp(-r * r * 3.5); gl_FragColor = vec4((vCol + 0.35) * g * vA, 1.0); }` })));
   motes.frustumCulled = false;
@@ -411,7 +415,9 @@ function m3Build(){
   plane.rotation.x = -Math.PI / 2; plane.visible = false; plane.renderOrder = 5; W.plane = plane; W.plU = plU;
   // scratch arrays for the per-frame update
   W.dummy = new T.Object3D(); W.mtx = new T.Matrix4();
+  W.orbits = orbits; W.mat3 = mat; W.add3 = add; W.BA = BA; W.OG = OG;
   M3.W = W; M3.key = key;
+  for (const f of M3_BUILT) f(W, T);
   return W;
 }
 function m3Dispose(){
@@ -648,7 +654,9 @@ function m3Hit(p){
   }
   return best;
 }
+const M3_TAP = []; // taps another part takes for itself
 function m3Tap(p, dbl){
+  for (const f of M3_TAP) if (f(p, dbl)) return;
   const h = m3Hit(p);
   if (!h){ if (MV.sel){ MV.sel = null; $('#mvP').hidden = true; } return; }
   if (h.P && !dbl){ openTitle(h.pi, true); return; }
@@ -685,18 +693,18 @@ function m3Frame(now){
   W.L.sys.forEach((o, i) => {
     const c = m3Pos(o, t); o.c = c; cur.set(o, c);
     const k = smooth(o.g || 0, (o.g || 0) + 0.05, grow); ign.set(o, k);
-    d.position.set(c[0], c[1], c[2]); d.scale.setScalar(Math.max(0.001, o.rs3 * k)); d.updateMatrix(); W.stars.setMatrixAt(i, d.matrix);
-    gA.aC.array.set(c, i * 3); gA.aS.array[i] = o.rs3 * (o.fixed ? 11 : 8) * (1 + 0.06 * Math.sin(t * 1.3 + i)) * (0.4 + 0.6 * k); gA.aCol.array.set(m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), i * 3); gA.aA.array[i] = k * (1 + 0.8 * Math.sin(Math.PI * clamp((grow - (o.g || 0)) / 0.12, 0, 1)));
+    d.position.set(c[0], c[1], c[2]); const dk = o.dk || 0; d.scale.setScalar(Math.max(0.001, o.rs3 * k * (1 - dk))); d.updateMatrix(); W.stars.setMatrixAt(i, d.matrix);
+    gA.aC.array.set(c, i * 3); gA.aS.array[i] = o.rs3 * (o.fixed ? 11 : 8) * (1 + 0.06 * Math.sin(t * 1.3 + i)) * (0.4 + 0.6 * k) * (1 + 3.4 * Math.sin(Math.PI * dk)); gA.aCol.array.set(dk > 0 ? v3.lerp(m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), [1, 0.34, 0.1], Math.min(1, dk * 2)) : m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), i * 3); gA.aA.array[i] = k * (1 + 0.8 * Math.sin(Math.PI * clamp((grow - (o.g || 0)) / 0.12, 0, 1))) * (1 - 0.72 * dk + 1.4 * Math.sin(Math.PI * dk));
   });
   W.stars.instanceMatrix.needsUpdate = true;
   // the six Stones and the comets' heads share the glows
   let gi = W.L.sys.length;
   W.gems.forEach((g, j) => { gA.aC.array.set(g.p, gi * 3); gA.aS.array[gi] = 70 * (1 + 0.15 * Math.sin(t * 1.7 + j)); gA.aCol.array.set(m3Rgb(g.col), gi * 3); gA.aA.array[gi] = 1.2 * smooth(0, 0.08, grow); gi++; });
   const NC = W.NC, cp = W.cmPos, ca = W.cmA;
-  for (let j = 0; j < 14; j++){ const y = (j + 0.5) / 14 * W.L.H; gA.aC.array.set([0, y, 0], gi * 3); gA.aS.array[gi] = (380 + 260 * y / W.L.H); gA.aCol.array.set([0.4, 1, 0.45], gi * 3); gA.aA.array[gi] = (0.2 + 0.24 * y / W.L.H) * smooth(y / W.L.H * 0.34 - 0.02, y / W.L.H * 0.34 + 0.04, grow) * (0.85 + 0.15 * Math.sin(t * 0.8 + j)); gi++; }
+  for (let j = 0; j < 14; j++){ const y = (j + 0.5) / 14 * W.L.H; gA.aC.array.set([0, y, 0], gi * 3); gA.aS.array[gi] = (380 + 260 * y / W.L.H); gA.aCol.array.set([0.4, 1, 0.45], gi * 3); gA.aA.array[gi] = (0.2 + 0.24 * y / W.L.H) * (1 - 0.9 * smooth(0, 0.4, W.u.uDead.value)) * smooth(y / W.L.H * 0.34 - 0.02, y / W.L.H * 0.34 + 0.04, grow) * (0.85 + 0.15 * Math.sin(t * 0.8 + j)); gi++; }
   for (const x of W.extra){ gA.aC.array.set(x.p, gi * 3); gA.aS.array[gi] = x.s; gA.aCol.array.set(x.c, gi * 3); gA.aA.array[gi] = x.a * smooth(0.8, 1, grow) * (0.65 + 0.35 * Math.sin(t * x.f)); gi++; }
   { const ca = t * 0.11, cx = Math.cos(ca) * 430, cz = Math.sin(ca * 1.3) * 380; for (const q of W.alioth){ const a = t * 0.5 + q.ph; gA.aC.array.set([cx + Math.cos(a) * q.r, -430 + Math.sin(a * 0.7 + q.k) * 60, cz + Math.sin(a) * q.r], gi * 3); gA.aS.array[gi] = q.s; gA.aCol.array.set(q.k % 3 ? [0.5, 0.18, 0.85] : [0.85, 0.2, 0.6], gi * 3); gA.aA.array[gi] = 0.26 * smooth(0.6, 1, grow) * (0.75 + 0.25 * Math.sin(t * 1.9 + q.k * 2.0)) * (Math.sin(t * 7.0 + q.k) > 0.985 ? 2.2 : 1); gi++; } }
-  W.blooms.forEach((bl, j) => { const sw = m3Sway(bl.p[0], bl.p[1], bl.p[2], t, reduced() ? 0 : 1); gA.aC.array.set([bl.p[0] + sw[0], bl.p[1] + sw[1], bl.p[2] + sw[2]], gi * 3); gA.aS.array[gi] = bl.s * (1 + 0.08 * Math.sin(t * 0.5 + j)); gA.aCol.array.set(bl.c, gi * 3); gA.aA.array[gi] = (COARSE ? 0.13 : 0.1) * smooth(0.55, 0.95, grow) * (0.8 + 0.2 * Math.sin(t * 0.7 + j * 2.1)); gi++; });
+  W.blooms.forEach((bl, j) => { const sw = m3Sway(bl.p[0], bl.p[1], bl.p[2], t, reduced() ? 0 : 1); gA.aC.array.set([bl.p[0] + sw[0], bl.p[1] + sw[1], bl.p[2] + sw[2]], gi * 3); gA.aS.array[gi] = bl.s * (1 + 0.08 * Math.sin(t * 0.5 + j)); gA.aCol.array.set(bl.c, gi * 3); gA.aA.array[gi] = (COARSE ? 0.13 : 0.1) * (1 - 0.86 * smooth(0.35, 1, W.u.uDead.value)) * smooth(0.55, 0.95, grow) * (0.8 + 0.2 * Math.sin(t * 0.7 + j * 2.1)); gi++; });
   W.comets.forEach((k, j) => {
     const at = tt => { const a = k.w * tt; return [k.c[0] + k.ax * Math.sin(k.fa * a + k.p1), k.c[1] + k.ay * Math.sin(k.fb * a + k.p2), k.c[2] + k.az * Math.cos(k.fa * a + k.p3)]; };
     let prev = at(t);
@@ -707,19 +715,19 @@ function m3Frame(now){
   for (const a of ['aC', 'aS', 'aCol', 'aA']) gA[a].needsUpdate = true;
   // nebulae drift
   const nA = W.nebM.geometry.attributes;
-  W.nebs.forEach((n, i) => { nA.aC.array.set([n.p[0] + Math.sin(t * 0.03 + n.ph) * 160, n.p[1] + Math.cos(t * 0.025 + n.ph) * 90, n.p[2]], i * 3); nA.aS.array[i] = n.s * (0.95 + 0.05 * Math.sin(t * 0.2 + n.ph)); nA.aCol.array.set(m3Rgb(n.col), i * 3); nA.aA.array[i] = 0.15 * skyA; });
+  W.nebs.forEach((n, i) => { nA.aC.array.set([n.p[0] + Math.sin(t * 0.03 + n.ph) * 160, n.p[1] + Math.cos(t * 0.025 + n.ph) * 90, n.p[2]], i * 3); nA.aS.array[i] = n.s * (0.95 + 0.05 * Math.sin(t * 0.2 + n.ph)); nA.aCol.array.set(v3.lerp(m3Rgb(n.col), [0.62, 0.1, 0.05], 0.85 * W.u.uDead.value), i * 3); nA.aA.array[i] = 0.15 * skyA; });
   for (const a of ['aC', 'aS', 'aCol', 'aA']) nA[a].needsUpdate = true;
   // planets, moons, rings (a title still flying in from the map is drawn by the overlay, then becomes its planet)
   const curP = W.curP || (W.curP = []), curM = W.curM || (W.curM = []), pS = W.planets.geometry.attributes.aStar, mS = W.moons.geometry.attributes.aStar;
   const fly = mo ? mo.k : null;
   for (const p of W.PL){
     const o = p.o, c = cur.get(o), pp = m3Planet(p, c, t); curP[p.i] = pp;
-    const kf = fly ? fly(o) : 1, sc = p.r3 * smooth(0.55, 0.95, kf) * (ign.get(o) > 0 ? 1 : 0);
+    const kf = fly ? fly(o) : 1, sc = p.r3 * smooth(0.55, 0.95, kf) * (ign.get(o) > 0 ? 1 : 0) * (1 - (o.dk || 0)); if (o.dk) for (let j = 0; j < 3; j++) pp[j] += (pp[j] - c[j]) * o.dk * 1.6;
     d.position.set(pp[0], pp[1], pp[2]); d.scale.setScalar(Math.max(0.0001, sc)); d.updateMatrix(); W.planets.setMatrixAt(p.i, d.matrix); pS.array.set(c, p.i * 3);
-    for (const q of p.moons){ const mp = m3Moon(q, pp, t); curM[q.i] = mp; d.position.set(mp[0], mp[1], mp[2]); d.scale.setScalar(Math.max(0.0001, q.r3 * smooth(0.6, 1, kf))); d.updateMatrix(); W.moons.setMatrixAt(q.i, d.matrix); mS.array.set(c, q.i * 3); }
+    for (const q of p.moons){ const mp = m3Moon(q, pp, t); curM[q.i] = mp; d.position.set(mp[0], mp[1], mp[2]); d.scale.setScalar(Math.max(0.0001, q.r3 * smooth(0.6, 1, kf) * (1 - (o.dk || 0)))); d.updateMatrix(); W.moons.setMatrixAt(q.i, d.matrix); mS.array.set(c, q.i * 3); }
   }
   W.RI.forEach((p, i) => {
-    const pp = curP[p.i], kf = fly ? fly(p.o) : 1, m = W.mtx, sc = p.r3 * smooth(0.6, 1, kf);
+    const pp = curP[p.i], kf = fly ? fly(p.o) : 1, m = W.mtx, sc = p.r3 * smooth(0.6, 1, kf) * (1 - (p.o.dk || 0));
     const n = v3.norm(v3.add(p.n, v3.mul(p.e1, p.P.tilt || 0))), e1 = v3.norm(v3.cross([0.2, 0.9, 0.1], n)), e2 = v3.cross(n, e1);
     m.set(e1[0] * sc, e2[0] * sc, n[0] * sc, pp[0], e1[1] * sc, e2[1] * sc, n[1] * sc, pp[1], e1[2] * sc, e2[2] * sc, n[2] * sc, pp[2], 0, 0, 0, 1);
     W.rings3.setMatrixAt(i, m);
@@ -746,11 +754,15 @@ function m3Frame(now){
   if (Math.abs(M3.vo[0]) > 0.5 || Math.abs(M3.vo[1]) > 0.5) M3.cam.setViewOffset(stageRect.width, stageRect.height, M3.vo[0], M3.vo[1], stageRect.width, stageRect.height); else if (M3.cam.view && M3.cam.view.enabled) M3.cam.clearViewOffset();
   const cpos = M3.cam.position; W.sky.position.copy(cpos); W.starsF.position.copy(cpos);
   if (!W.skyU.uHas.value && SKY.im && SKY.d && !(COARSE && M3.lite)){ const tx = new T.Texture(SKY.im); tx.wrapS = T.RepeatWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true; W.skyU.uMap.value = tx; W.skyU.uHas.value = 1; W.skyTex = tx; }
+  for (const f of M3_PRE) f(now, t, dt, cur, mo, grow);
   if (!(window.__prova === 'C' && !mo)) M3.R.render(M3.scene, M3.cam);
   // the name under the mouse follows what moves under it
   if (M3.mouse && !mo && now - (M3.hovT || 0) > 120){ M3.hovT = now; m3Hover(M3.mouse); }
   m3Overlay(now, t, u, grow);
+  for (const f of M3_POST) f(now, t);
 }
+const s0dk = o => (o.dk || 0) > 0.5;
+const M3_PRE = [], M3_POST = [], M3_BUILT = []; // other parts drawing in the 3D multiverse: before the picture is taken, after it, when the scene is built
 
 /* ---- names and everything flat, drawn over the 3D view ---- */
 function m3Overlay(now, t, u, grow){
@@ -795,7 +807,7 @@ function m3Overlay(now, t, u, grow){
       if (la < 0.02){ o.na = 0; continue; }
       c.globalAlpha = lab * la * fog;
       pill(c, x - pw / 2, py, pw, ph, 'rgba(10,8,9,0.8)', hexA(s.col.length === 7 ? s.col : '#ffd9a8', 0.9), 1.2 * d);
-      c.fillStyle = '#f4efea'; c.fillText(code, x, py + ph / 2 + 0.5 * d);
+      c.fillStyle = s0dk(o) ? '#a08a7d' : '#f4efea'; c.fillText(code, x, py + ph / 2 + 0.5 * d); if (s0dk(o)){ c.fillStyle = '#ff6a3a'; c.fillRect(x - pw / 2 + 6 * d, py + ph / 2 - 0.6 * d, pw - 12 * d, 1.3 * d); }
       const nm = uniName(s.U); c.font = `600 ${12 * d}px Barlow,sans-serif`; const nw = c.measureText(nm).width;
       const na = fadeTo(o, 'na', near > 70 && la > 0.5 && free(x - nw / 2 - 4 * d, py + ph + 2 * d, nw + 8 * d, 16 * d));
       if (na > 0.02){ c.globalAlpha = lab * la * na * fog; c.fillStyle = 'rgba(244,239,234,0.8)'; c.fillText(nm, x, py + ph + 10 * d); }
@@ -2233,15 +2245,16 @@ async function g6Build(){
   m6Init();
   // the sky, behind everything: black space far up, the evening down low (with the haze of the city below the horizon)
   { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    G6.su = { uRot: { value: new T.Matrix3() }, uTan: { value: new T.Vector2(1, 1) }, uUp: { value: new T.Vector3(0, 1, 0) }, uHz: { value: 0 }, uSpace: { value: 1 }, uSunW: { value: new T.Vector3(1, 0, 0) }, uFogC: M6.u.uFogC };
+    G6.su = { uRot: { value: new T.Matrix3() }, uTan: { value: new T.Vector2(1, 1) }, uUp: { value: new T.Vector3(0, 1, 0) }, uHz: { value: 0 }, uSpace: { value: 1 }, uSunW: { value: new T.Vector3(1, 0, 0) }, uFogC: M6.u.uFogC, uInc: { value: 0 } };
     G6.sky = add(new T.Mesh(g, mat({ uniforms: G6.su, depthTest: false, depthWrite: false,
       vertexShader: `varying vec2 vN; void main(){ vN = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `uniform mat3 uRot; uniform vec2 uTan; uniform vec3 uUp; uniform float uHz; uniform float uSpace; uniform vec3 uSunW; uniform vec3 uFogC; varying vec2 vN;
+      fragmentShader: `uniform mat3 uRot; uniform vec2 uTan; uniform vec3 uUp; uniform float uHz; uniform float uSpace; uniform float uInc; uniform vec3 uSunW; uniform vec3 uFogC; varying vec2 vN;
         void main(){ vec3 d = normalize(uRot * vec3(vN.x * uTan.x, vN.y * uTan.y, -1.0)); float y = dot(d, uUp) - uHz;
           vec3 hz = vec3(0.86, 0.53, 0.43), mid = vec3(0.47, 0.3, 0.48), top = vec3(0.09, 0.1, 0.23);
           vec3 c = y < 0.0 ? mix(hz, uFogC, clamp(-y * 9.0, 0.0, 1.0)) : y < 0.2 ? mix(hz, mid, y / 0.2) : mix(mid, top, clamp((y - 0.2) / 0.55, 0.0, 1.0));
           float sd = max(dot(d, uSunW), 0.0); c += vec3(1.0, 0.58, 0.3) * pow(sd, 14.0) * 0.55 + vec3(1.0, 0.8, 0.55) * pow(sd, 420.0) * 0.9;
-          gl_FragColor = vec4(c * (1.0 - uSpace), 1.0); }` })), -10);
+          c = mix(c, mix(vec3(0.95, 0.3, 0.14), vec3(0.2, 0.02, 0.03), clamp(y / 0.6, 0.0, 1.0)) * (y < 0.0 ? 0.55 : 1.0), uInc * 0.86);
+          gl_FragColor = vec4(c * (1.0 - uSpace) + vec3(0.075, 0.008, 0.004) * uInc * uSpace, 1.0); }` })), -10);
     G6.sky.frustumCulled = false; }
   G6.globe = add(new T.Mesh(new T.SphereGeometry(1, 256, 128), mat({ uniforms: u, vertexShader: G6_GV, fragmentShader: G6_GF, depthWrite: false })), 1);
   // the air: a halo around the edge, brighter on the side of the Sun
@@ -2259,6 +2272,7 @@ async function g6Build(){
     const m = new T.PointsMaterial({ size: COARSE ? 1.6 : 1.4, sizeAttenuation: false, vertexColors: true, depthWrite: false }); G6.mats.push(m);
     G6.stars = add(new T.Points(g, m), 0); G6.stars.frustumCulled = false; }
   G6.src = '© OpenStreetMap · OpenFreeMap · NASA';
+  for (const f of G6_BUILT) f(T, mat, add);
   G6.built = true;
   // the sharp Earth, the night lights, borders and names: after, without waiting
   if (E){
@@ -2294,6 +2308,7 @@ function g6Release(){
 }
 
 /* ---- one frame ---- */
+const G6_PRE = [], G6_BUILT = []; // other parts drawing in the sky of the Mondo 616
 function g6Frame(now){
   w6Size();
   const dt = G6.lastF ? clamp((now - G6.lastF) / 1000, 0, 0.1) : 0.016; G6.lastF = now;
@@ -2315,6 +2330,7 @@ function g6Frame(now){
   if (G6.stars.visible) G6.stars.position.copy(cam.position);
   if (G6.blines){ G6.blines.visible = G6.alt > 1300; G6.bmat.opacity = (0.16 + 0.22 * (1 - smooth(1500, 12000, G6.alt))) * smooth(1300, 2400, G6.alt); }
   m6Tick(now);
+  for (const f of G6_PRE) f(now, dt, hk, C, rt, up);
   W6.R.render(G6.scene, cam);
   g6Over();
   const el = W6.el, cp = $('.g6-comp', el); cp.hidden = Math.abs(G6.head) < 0.03; if (!cp.hidden) cp.firstChild.style.transform = `rotate(${(-G6.head).toFixed(3)}rad)`;

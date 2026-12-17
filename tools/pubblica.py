@@ -7,6 +7,8 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 def sh(*a): return subprocess.run(a, check=True, capture_output=True, text=True).stdout.strip()
 idx, sw = open('index.html', encoding='utf8').read(), open('sw.js', encoding='utf8').read()
 now = int(re.search(r"const APPV = '(\d+)'", idx)[1])
+try: sh('git', 'fetch', '-q', 'origin', '+dati:refs/remotes/origin/dati', '+main:refs/remotes/origin/main') # anche se il clone segue un ramo solo
+except Exception: print('attenzione: GitHub non raggiunto, uso quello che so')
 try: pub = int(re.search(r"const VERSION = 'v(\d+)'", sh('git', 'show', 'origin/dati:sw.js'))[1])
 except Exception: pub = now - 1
 new = pub + 1
@@ -20,6 +22,7 @@ print('versione', new)
 r = subprocess.run([sys.executable, 'tools/controlla.py'])
 if r.returncode: sys.exit('Non pubblico.')
 if '--push' in sys.argv:
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'origin/dati', 'HEAD']).returncode: sys.exit('Su dati ci sono salvataggi più nuovi: prima git pull --rebase origin dati.')
     msg = sys.argv[sys.argv.index('--push') + 1]
     sh('git', 'add', '-A'); sh('git', 'commit', '-m', msg)
     sh('git', 'push', 'origin', 'HEAD:dati'); sh('git', 'push', 'origin', 'HEAD:main'); print('pubblicata')

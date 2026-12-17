@@ -4,7 +4,7 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 
 ## Com'è fatta
 - `index.html`: la mappa, i fascicoli, la ricerca, le aperture (~10.000 righe). Non è chiuso in una funzione: i file di `app/` sono script classici e usano le stesse variabili.
-- `app/mondi-<n>.js`: multiverso 3D (91), Mondo 616 (92, 94, 95) e catalogo (93); arriva con `needMondi()` (5 s dopo la mappa, o subito se serve). `app/doomsday-<n>.js`: tutto ciò che riguarda Avengers: Doomsday, con `needApp('doomsday')`. `<n>` = `APPV` in index.html = `VERSION` in sw.js: lo tiene in pari `tools/pubblica.py`.
+- `app/mondi-<n>.js`: multiverso 3D (91), Mondo 616 (92, 94, 95) e catalogo (93); arriva con `needMondi()` (5 s dopo la mappa, o subito se serve). `app/doomsday-<n>.js`: tutto ciò che riguarda Avengers: Doomsday, con `needApp('doomsday')`; `app/ddmondi-<n>.js`: la parte Doomsday del multiverso 3D e del Mondo 616. `<n>` = `APPV` in index.html = `VERSION` in sw.js: lo tiene in pari `tools/pubblica.py`.
 - three.js 0.160 in `vendor/three.module.min.js`, caricato solo per il 3D.
 - `data/map.json`: la mappa (items `img`/`line`/`text` con id `e###`, gruppi `g###`), più `cardData` (modifiche fatte dall'utente ai fascicoli), `cardPhotos`, `backups`, `rev`, `saved`.
 - `data/cards.json`: archivio fascicoli. `cards[]` (non riordinare: gli indici sono riferimenti, i nuovi vanno in coda), `idx[textId] = [[riga, indiceCard], ...]`, `prods` (titoli), `pm`. Apparizioni `ap = [prodIdx, textId, riga, tipo, nota]`, tipi f/n/c/i/m/a/r.
@@ -23,12 +23,14 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 
 ## Doomsday (dicembre 2026)
 Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doomsday» (`1f3f6e53-a245-4df1-947a-f732d48e7b85`, raccolta `scelte`): 38 scelte il 17/12/2026.
-- Fatte (v23): M01 O02 O03 O04 O06 O08 P03 Q01 Q02 Q03 Q05 Q08 Q09 T01 T02 T03 T05 U04 U07 U08.
-- Da fare: M04 M06 N03 N04 P01 P02 P05 P07 Q04 S01 S02 S03 S04 S05 U01 U05 U06 V04. I prototipi di portale, piega, cuore, mare, cielo sono nel codice di quella pagina.
-- La leva (`DD.x` 0 = prima, 1 = dopo; `ddSet`, salvata in `stl-doomsday-v1`) comanda mappa, albero (filtro CSS `--ddf`), fascicoli; chi è caduto / prigioniero / su Battleworld lo dice `ddFateOf` leggendo stato e nota di Doomsday nei fascicoli. `HOOK.leva` avvisa gli altri pezzi: il Mondo 616 non la ascolta ancora (S04).
+- Fatte (v23): M01 O02 O03 O04 O06 O08 P03 Q01 Q02 Q03 Q05 Q08 Q09 T01 T02 T03 T05 U04 U07 U08. (v24): N03 N04 P01 P02 P05 P07 S04.
+- Da fare: M04 M06 Q04 S01 S02 S03 S05 U01 U05 U06 V04. Il prototipo del mare (S03) è nel codice di quella pagina.
+- La leva (`DD.x` 0 = prima, 1 = dopo; `ddSet`, salvata in `stl-doomsday-v1`) comanda mappa, albero (filtro CSS `--ddf`), fascicoli; chi è caduto / prigioniero / su Battleworld lo dice `ddFateOf` leggendo stato e nota di Doomsday nei fascicoli. `HOOK.leva` avvisa gli altri pezzi.
 - Temi (`window.TEMA`, in testa a index.html; `stl-tema-v1`: anno, destino, oro, classico): variabili CSS + `TEMA.acc` (l'arancione della mappa diventa l'accento, i dati restano `#ed732e`) + `TEMA.day` (cielo chiaro, anche nel pittore). Nel CSS usare `var(--flare)`, `rgb(var(--fl) / a)`, `rgb(var(--hu) / a)`; in canvas `acc(colore)` e `accA(alpha)`.
 - Apertura: `stl-apertura-v1` = inc (predefinita), bang, no. `?nointro` la salta nelle prove.
-- Stanze a tutto schermo: `ddPlay('vetro' | 'bw' | 'stark' | 'lente')`; nelle prove fermare `DP.raf` e usare `ddDraw(DP, dt)`.
+- Stanze a tutto schermo: `ddPlay('vetro' | 'bw' | 'stark' | 'lente' | 'cielo')`; nelle prove fermare `DP.raf` e usare `ddDraw(DP, dt)`. `cielo` (S04) mette l'altra Terra sopra New York e la mostra nella direzione vera da dove sei (bussola e posizione solo se si tocca il pulsante).
+- Gesti sulla mappa piatta, tutti nello stesso ascoltatore di `app/doomsday-<n>.js` («fingers on the rope…»): cerchio col dito = portale (`PT`, `ptLoop` riconosce il cerchio, `ptOpen`, `ptEnter` → `w6Open`); tocco lungo sulla targhetta o sul ramo di un universo = piega (`FO`, `foStart`, stati wait/fold/touch/pass/out; il foglio è una `renderer.region`), poi resta un filo (`FO.th`, `foBack`) che riporta indietro.
+- `app/ddmondi-<n>.js` (stato `IW`, arriva insieme a `mondi`): Cuore dei Mondi nel tronco (strapparlo = `ddSet(1)`, rimetterlo = `ddSet(0)`), «Riavvolgi le Incursioni» (`iwOpen`, `IW.w` 0–1, ordine in `IW.t`), detriti = personaggi degli universi distrutti (`DEAD_UNI`), l'altra Terra nel cielo del 616 e dell'828 con la caduta (`iwOther`, `iwFall`), cielo rosso del Mondo 616. Si aggancia a `M3_PRE`, `M3_POST`, `M3_BUILT`, `M3_TAP`, `G6_PRE`, `G6_BUILT` in `app/mondi-<n>.js`; l'albero muore con `uDead`, ogni sistema con `o.dk`.
 
 ## Provare in locale
 - `python3 -m http.server` nella cartella del repo + Playwright (preinstallato). Prima del caricamento impostare in localStorage `stl-intro-v1`, `stl-seen-v1` = `'1'`, `stl-hint-v1` = un oggetto JSON (es. `'{"mv":1,"mv3":1,"mv3b":1,"uni":1}'`, con `'1'` il multiverso si interrompe), `stl-today-v1` = data di oggi, `stl-view-v1` = `{z, tx, ty}` per inquadrare un punto; nascondere `header.bar,#corner,#chr,#rulerC` per screenshot puliti. I font Google qui non si caricano (i testi risultano un po' più larghi che sull'iPhone).

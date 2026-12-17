@@ -72,7 +72,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="ddCss">
 .ddlev:focus-visible{outline:none!important}.ddlev:focus-visible .kn{outline:2px solid var(--flare);outline-offset:3px}
 #stage.editing .ddlev,#stage.mv-morph .ddlev,#today:not([hidden])~.ddlev{display:none}
 #stage.mv-on:not(.mv3) .ddlev{top:150px}
-#stage #mv3C,#stage.mv-on #mvC{filter:var(--ddf,none)}
+#stage.mv-on:not(.mv3) #mvC{filter:var(--ddf,none)}
 .ddred{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(120% 70% at 50% 0%,rgb(190 34 16 / .5),rgb(90 8 6 / .16) 55%,transparent 80%)}
 </style>`);
 stage.insertAdjacentHTML('beforeend', `<div class="ddred" id="ddRed"></div><div class="ddlev" id="ddLev" role="slider" tabindex="0" aria-label="Leva di Doomsday" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-valuetext="Prima di Doomsday"><div class="tr"></div><span class="lb l0">Prima di Doomsday</span><span class="lb l1">Dopo Doomsday</span><div class="kn"><svg viewBox="0 0 28 28" aria-hidden="true"><g class="ea ea1"><circle cx="9.6" cy="11" r="6.4" fill="#4d9be0"/><path d="M5.4 8.6c2-.9 3.4.1 4.4 1.4 1 1.2-.3 2.6-1.8 2.9-1.6.3-3.6-.6-4-1.8z" fill="#5d8f52"/></g><g class="ea ea2"><circle cx="18.4" cy="17" r="6.4" fill="#59bdb4"/><path d="M17 12.6c2.2-.4 4.6 1 5 2.8.3 1.500-2 1.700-3.300 1.200-1.500-.6-3-3.400-1.700-4z" fill="#c69a5b"/></g></svg></div></div>`);
@@ -388,6 +388,8 @@ function ddWebSet(on){
   DD.web = on; ddSave(); if (!ddBuild()) return; if (on){ ddWebBuild(); const b = { x: Math.min(...DD.web0.map(t => t.a[0]), DD.logo.x), y: Math.min(...DD.web0.map(t => t.a[1]), DD.logo.y), r: DD.logo.x + DD.logo.w, b: Math.max(...DD.web0.map(t => t.a[1]), DD.logo.y + DD.logo.h) }; pushBack(); flyTo(fitBox(b, 0.08, 0.5), 700); setTimeout(() => { DD.web0.forEach((t, i) => setTimeout(() => { DD.mute = true; DD.pluck.set(t.uc, performance.now()); ddGo(); }, i * 160)); }, 800); toast('Tocca un filo per pizzicarlo'); }
   schedule();
 }
+const FO = { st: '', T: 0, th: null }; // the fold (11c)
+const PT = { path: [], sp: [], p: null, raf: 0, hot: 0, last: 0, cv: null, gl: null }; // the portal (11b)
 // fingers on the rope, on the ash, on the threads: before the map takes them as a drag
 (() => {
   let s = null;
@@ -396,14 +398,15 @@ function ddWebSet(on){
     s = null; if (!DD.logo || editing || MV.on || p1Busy() || !inMap(e) || ptrs.size) return; const p = evPt(e), o = ddPatchAt(p);
     if (o){ s = { k: 'ash', o, p, id: e.pointerId }; ddRub(o, p, p); e.stopImmediatePropagation(); e.preventDefault(); return; }
     const i = ddRopeHit(p); if (i >= 0){ s = { k: 'rope', p, id: e.pointerId }; ddRopeTip(i, p); e.stopImmediatePropagation(); e.preventDefault(); return; }
-    s = { k: 'tap', p, t: performance.now(), id: e.pointerId };
+    if (foGrab(p)){ s = { k: 'filo', p, id: e.pointerId }; e.stopImmediatePropagation(); e.preventDefault(); return; }
+    s = { k: 'tap', p, t: performance.now(), id: e.pointerId }; { const q = s, L = e.button === 0 && foAt(p); clearTimeout(FO.T); if (L) FO.T = setTimeout(() => { if (s !== q || ptrs.size !== 1 || q.far || FO.st) return; drag = null; stage.classList.remove('panning'); stopMotion(); q.k = 'fold'; PT.path = []; foStart(L); }, 430); } PT.path = [[e.clientX, e.clientY, performance.now()]]; PT.hot = 0;
   }, true);
   window.addEventListener('pointermove', e => {
-    if (!s || s.k === 'tap' || e.pointerId !== s.id) return; const p = evPt(e); e.stopImmediatePropagation();
+    if (!s || e.pointerId !== s.id) return; if (s.k === 'fold') return; if (s.k === 'filo'){ e.stopImmediatePropagation(); foPull(evPt(e)); return; } if (s.k === 'tap'){ const a = evPt(e); if (Math.hypot(a.x - s.p.x, a.y - s.p.y) > 8) s.far = true; if (ptrs.size < 2) ptMove(e); else PT.path = []; return; } const p = evPt(e); e.stopImmediatePropagation();
     if (s.k === 'ash'){ ddRub(s.o, s.p, p); s.p = p; } else { const i = ddRopeHit(p); if (i >= 0) ddRopeTip(i, p); }
   }, true);
   const up = e => {
-    if (!s || e.pointerId !== s.id) return; const q = s; s = null; if (q.k !== 'tap'){ e.stopImmediatePropagation(); return; }
+    if (!s || e.pointerId !== s.id) return; const q = s; s = null; PT.path = []; clearTimeout(FO.T); if (q.k === 'fold'){ FO.hold = false; return; } if (q.k === 'filo'){ e.stopImmediatePropagation(); foBack(); return; } if (q.k !== 'tap'){ e.stopImmediatePropagation(); return; }
     const p = evPt(e); if (Math.hypot(p.x - q.p.x, p.y - q.p.y) > 9 || performance.now() - q.t > 400 || (CARDS && (cardAt(p) || logoAt(p)))) return;
     const t = ddWebAt(p); if (t){ if (DD.mute){ DD.mute = false; DD.pluck.clear(); } DD.pluck.set(t.uc, performance.now()); ddGo(); schedule(); branchTip(t.U.key, p); clearTimeout(tipT); tipT = setTimeout(hideTip, 2600); }
   };
@@ -587,6 +590,20 @@ void main(){vec2 s=gl_FragCoord.xy/R;s.y=1.-s.y;float as=R.y/R.x,m=texture2D(K,s
  float gl=S(.06,.0,abs(s.x*1.1-s.y*.35-.28))*.06+S(.02,.0,abs(s.x*1.1-s.y*.35-.4))*.05;gl_FragColor=vec4(c*Br+gl,1);}`,
   lent: `uniform sampler2D I,J;uniform float X;varying vec2 v;
 void main(){float st=fract(v.x*46.),t=X*.5+.5,m=S(st-.16,st+.16,mix(-.2,1.2,S(.3,.7,t)));vec2 o=vec2((st-.5)*.006*(1.-abs(X)),0.);vec3 c=mix(texture2D(I,v+o).rgb,texture2D(J,v-o).rgb,m);float w=(v.x*1.3+v.y*.7+X*1.1);vec3 h=.5+.5*cos(6.28*(w*1.5+vec3(0,.33,.67)));float sh=S(.22,.0,abs(fract(w*.5+.5)-.5));c+=h*sh*(.1+.22*m)*(.6+.4*S(.2,.5,abs(st-.5)));c*=.94+.06*S(.5,.1,abs(st-.5));vec2 e=min(v,1.-v);c*=S(.0,.012,min(e.x,e.y*1.5))*.5+.5;gl_FragColor=vec4(c,1);}`,
+  lisc: `uniform sampler2D I;uniform vec3 Co;varying vec2 v;varying vec3 n,w;varying float e;
+void main(){vec3 c=texture2D(I,v).rgb*1.12;float k=dot(normalize(n),normalize(w));if(k<0.)c=c.bgr*.85+vec3(.02,.06,.055);c*=.42+.62*abs(k);c+=Co*S(.016,.0,e)*.9;gl_FragColor=vec4(c,1);}`,
+  cielo: `uniform sampler2D D,N;uniform vec3 Ri,Up,Fw,C;uniform float Fo;
+void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y*2.*Fo;vec3 d=normalize(Fw+p.x*Ri+p.y*Up);float y=d.z,cl=fb(d.xy/(abs(y)+.22)*1.3+vec2(T*.012,T*.005));
+ vec3 c=mix(vec3(.9,.27,.11),vec3(.15,.012,.028),S(0.,.8,y));c+=vec3(.95,.3,.12)*cl*cl*cl*1.5*S(0.,.12,y);c+=vec3(1.,.5,.25)*exp(-max(0.,y)*13.)*.35;vec3 sk=c;
+ float b=dot(d,C),q=dot(C,C)-1.,e=b*b-q,ca=b/length(C),cr=sqrt(q)/length(C);c+=vec3(1.,.42,.22)*exp(-max(0.,cr-ca)*9.)*.3*step(0.,b);
+ if(b>0.&&e>0.){vec3 n=normalize(d*(b-sqrt(e))-C),V=-d,f=-normalize(C),L=normalize(f*.5+normalize(vec3(-C.y,C.x,.001))*.62+vec3(0,0,.55)),m=n;m.xy=ro(T*.012+2.5)*m.xy;m.x=-m.x;
+  vec2 u=vec2(atan(m.x,m.y)/6.28318+.5,.5-asin(clamp(m.z,-1.,1.))/3.14159);vec3 k=texture2D(D,u).rgb,nt=texture2D(N,u).rgb;float o=S(.02,.11,k.b-k.r);k=mix(dot(k,vec3(.4,.5,.1))*vec3(1.5,1.02,.55),vec3(.03,.3,.28)+k*.7,o);
+  float w=S(.46,.78,f3(m*2.4+vec3(T*.012,0,0)+f3(m*4.)*1.1)),li=S(-.12,.45,dot(n,L));vec3 g=k*li*1.7;g=mix(g,vec3(.95)*(li+.03),w*.5);g+=nt*vec3(1.5,1.15,.7)*(1.-li)*(1.-w);
+  float z=S(.5,1.,dot(n,f)),r=1.-abs(2.*f3(m*7.+T*.02)-1.);g=mix(g,g*.7,z*.6);g+=pow(r,17.)*z*vec3(2.6,.8,.2);g+=vec3(.35,1.,.85)*pow(1.-max(0.,dot(n,V)),3.)*(.12+li*.6);
+  g=1.-exp(-g*1.5);c=mix(c,mix(g,sk,.1+.62*S(.42,-.02,y)),S(0.,.035,e));}
+ float az=atan(d.x,d.y),H=0.;for(int i=0;i<3;i++){float fi=float(i),K=34.+fi*27.,id=floor(az*K+fi*3.);H=max(H,.006+(.02+.05*pow(h1(vec2(id,fi+2.)),4.))*(.45+.55*S(.2,.75,ns(vec2(az*2.2+fi*9.,3.)))));}
+ vec2 wq=vec2(az*420.,y*420.);float wi=step(.86,h1(floor(wq)))*step(.25,fract(wq.x))*step(.35,fract(wq.y))*step(.002,y);vec3 gr=mix(vec3(.05,.012,.012),vec3(.2,.045,.025),exp(y*7.)*S(0.,-.02,y))+vec3(1.,.6,.3)*wi*.5;
+ c=mix(gr,c,S(H-.0015,H+.0015,y));gl_FragColor=vec4(c,1);}`,
   bw: `uniform vec4 U[136];uniform sampler2D V;uniform vec3 M0,M1,M2;uniform float Se,Zo,Fl;uniform vec2 O;
 vec3 bio(float b,vec3 q,vec3 k,float r,out float em){em=0.;float a=f3(q*7.+r*9.),g=n3(q*38.);vec2 u=vec2(atan(q.x,q.z)*18.,q.y*22.);
  if(b<.5){vec3 c=mix(vec3(.05,.16,.34),mix(vec3(.16,.36,.14),vec3(.45,.38,.22),S(.5,.65,a)),S(.4,.44,a));em=step(.83,n3(q*70.))*S(.45,.5,a)*.9;return c;}
@@ -614,6 +631,10 @@ void main(){vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);float id,e,em;vec4 v;
  gl_FragColor=vec4(1.-exp(-c*1.5),1);}`,
 };
 const DG_VS = {
+  // a strip of the map as a sheet: s along the line from here to there, folded by X around its middle; the camera is Cp, Cr, Cu, Cf
+  lisc: `attribute vec2 aP;uniform vec2 R,Tm,Td,Tq;uniform vec3 Cp,Cr,Cu,Cf;uniform float X,T,Fc,Nr,Fr;varying vec2 v;varying vec3 n,w;varying float e;
+void main(){float th=max(X*3.14159,.0004),m=.2,k=th/m,s=aP.x*1.22,q=aP.y*.6,x,y,g;if(abs(s)<m*.5){g=k*s;x=sin(g)/k;y=(1.-cos(g))/k;}else{float o=sign(s)*m*.5;g=k*o;x=sin(g)/k+cos(g)*(s-o);y=(1.-cos(g))/k+sin(g)*(s-o);}
+ y+=sin(s*6.+q*3.+T*1.4)*.01*X*(1.-X)*4.;v=Tm+Td*s+Tq*q;e=min((1.-abs(aP.x))*1.22,(1.-abs(aP.y))*.6);vec3 P=vec3(x,y,q);n=vec3(-sin(g),cos(g),0.);w=Cp-P;vec3 r=P-Cp;float z=dot(r,Cf);gl_Position=vec4(dot(r,Cr)*Fc*2./R.x,dot(r,Cu)*Fc*2./R.y,((Fr+Nr)*z-2.*Fr*Nr)/(Fr-Nr),z);}`,
   q: `attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}`,
   scheg: `attribute vec2 aP,aC;attribute vec4 aR;attribute float aE;uniform float K,Q,Md;uniform vec2 H,Ti;varying vec2 v;varying float e,z;varying vec3 nn;
 vec3 rt(vec3 p,vec3 a,float g){float c=cos(g),s=sin(g);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
@@ -643,7 +664,7 @@ class DdGl {
     g.useProgram(p); let n = 0; u = { R: [this.cv.width, this.cv.height], ...u };
     for (const i in L){ const [l, t] = L[i], v = u[i]; if (v == null) continue; if (t === g.SAMPLER_2D){ g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, this.X[v]); g.uniform1i(l, n++); } else if (t === g.FLOAT) g.uniform1f(l, v); else g['uniform' + (t === g.FLOAT_VEC2 ? 2 : t === g.FLOAT_VEC3 ? 3 : 4) + 'fv'](l, v); }
     for (let i = 0; i < 5; i++) g.disableVertexAttribArray(i);
-    if (m){ g.bindBuffer(g.ARRAY_BUFFER, m.b); let o = 0; for (const [a, s] of m.l){ const l = g.getAttribLocation(p, a); if (l >= 0){ g.enableVertexAttribArray(l); g.vertexAttribPointer(l, s, g.FLOAT, false, m.st, o); } o += s * 4; } g.drawArrays(g.TRIANGLES, 0, m.n); }
+    if (m){ g.bindBuffer(g.ARRAY_BUFFER, m.b); let o = 0; for (const [a, s] of m.l){ const l = g.getAttribLocation(p, a); if (l >= 0){ g.enableVertexAttribArray(l); g.vertexAttribPointer(l, s, g.FLOAT, false, m.st, o); } o += s * 4; } if (m.depth) g.enable(g.DEPTH_TEST); g.drawArrays(g.TRIANGLES, 0, m.n); if (m.depth) g.disable(g.DEPTH_TEST); }
     else { g.bindBuffer(g.ARRAY_BUFFER, this.q); const l = g.getAttribLocation(p, 'p'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
   }
   free(){ const x = this.g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
@@ -740,6 +761,12 @@ function ddTeca(ci, k, im){
 const ddM3 = (a, b) => { const o = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return o; }, ddRX = a => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], ddRY = a => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
 // the regions of Battleworld: one for each universe of the map, as big as its titles. [universe, name, climate, direction on the sphere, weight]
 const DD_BW = [["616","Terra-616",0,-0.287,0.259,0.922,0.1905],["41578","X-Men Fox",1,0.418,-0.368,0.83,0.0441],["12041","Avengers Assemble",2,0.094,-0.852,0.515,0.0355],["13122","LEGO",3,-0.364,-0.912,-0.191,0.0339],["VUOTO","Il Vuoto",6,0.763,-0.563,0.317,0.0292],["92131","X-Men '97",2,0.989,0.091,0.116,0.0262],["14123","Big Hero 6",2,0.472,-0.415,-0.778,0.0202],["400005","Hulk TV 1977",10,0.618,0.665,0.42,0.0193],["688","Sony",5,0.148,-0.069,-0.987,0.0229],["1048","Insomniac",5,0.592,0.735,-0.332,0.0211],["26320","Blade 1998–2004",9,-0.852,0.521,0.054,0.0151],["8107","Marvel Action Universe",2,-0.211,-0.728,-0.653,0.0146],["96283","Raimi",5,-0.329,0.002,-0.944,0.0184],["∞","Universi senza numero",5,0.131,-0.901,-0.414,0.0114],["10005","Deadpool",1,0.014,0.849,-0.528,0.0153],["101001","Marvel Anime",2,-0.868,-0.007,-0.497,0.014],["120703","Webb",5,0.799,0.288,0.528,0.0091],["2012","Ramo del 2012",9,-0.406,0.42,-0.812,0.0151],["534834","Marvel Action Hour",2,0.719,-0.67,-0.186,0.0071],["8096","Universo animato Marvel",2,0.878,0.437,-0.193,0.0117],["TVA","TVA",7,0.079,-0.997,0.014,0.0076],["121698","FF 2005",6,-0.748,0.372,-0.55,0.0122],["730911","Spider-Man 1977",10,-0.297,0.921,-0.253,0.012],["TRN999","Videogiochi MCU",11,-0.879,-0.476,0.011,0.0063],["11052","X-Men: Evolution",2,-0.537,-0.495,-0.683,0.0064],["67","Spider-Man 1967",2,-0.35,0.732,-0.584,0.0104],["828","Terra-828",8,-0.336,-0.675,0.657,-0.0022],["121347","Ghost Rider",9,-0.275,-0.924,0.265,-0.0039],["1226","Hulu animazione",2,-0.728,-0.3,0.616,-0.0034],["1610","Miles",2,0.931,-0.359,-0.07,-0.0014],["17628","Spider-Man 2017",2,0.249,0.934,-0.256,0.0047],["2014","Ramo del 2014",5,0.658,0.051,0.752,-0.0033],["20824","Spider-Man Neversoft",11,0.505,0.362,0.784,-0.0054],["2149","Zombie",2,0.344,0.632,0.694,0.0002],["26496","Spectacular Spider-Man",2,0.178,0.351,-0.919,0.0061],["701306","Daredevil 2003",9,-0.877,0.286,0.385,-0.0014],["704509","Mutant X",0,-0.631,-0.161,-0.759,0.0044],["?","Universi non identificati",2,-0.831,-0.433,0.349,-0.0015],["14512","Terra-14512",2,-0.679,-0.683,0.271,-0.0075],["17741","Future Avengers",2,0.767,-0.234,-0.597,-0.0022],["1868","Ramo del 1868",10,0.407,-0.904,-0.132,-0.0081],["19022","Ultimate Alliance",11,0.349,0.9,0.263,-0.0025],["30312","X-Men Sega",11,0.944,0.103,-0.315,-0.0031],["3488","Ultimate Avengers",5,0.108,-0.626,-0.772,-0.0014],["400083","Hulk 2003",10,-0.095,0.261,-0.961,0.0024],["45561","Ultimate Spider-Man (videogiochi)",11,-0.864,-0.003,0.504,-0.0061],["58732","Punisher 2004",10,0.543,0.336,-0.77,0.0006],["600043","Captain America 1979",9,0.861,-0.366,-0.353,-0.0041],["65","Terra-65",2,0.069,0.931,0.358,-0.0035],["7964","X-Men Legends",11,-0.728,0.567,0.385,-0.0034],["82111","Captain Carter",2,0.72,0.431,-0.544,-0.0014],["8311","Terra-8311",6,-0.713,-0.659,-0.239,-0.0036],["90214","Noir",4,-0.017,0.99,-0.137,0.0005],["91119","Super Hero Squad",11,-0.632,0.142,-0.762,0.0009],["928","Terra-928",2,0.435,0.9,-0.021,-0.0001],["LOGAN","Universo di Logan",5,0.172,0.983,0.068,-0.0012],["TRN607","Heroes United",1,0.488,0.583,-0.65,0.0015],["WI","Ultron vincitore",6,-0.609,-0.582,0.539,-0.0089],["10022","Planet Hulk",10,-0.315,0.835,0.45,-0.0083],["103173","Dogpool",9,-0.061,-0.472,-0.88,-0.0052],["1032","Terra-1032",2,0.843,0.241,-0.482,-0.0062],["10330","Deadpool Corps",5,-0.264,-0.472,0.841,-0.0149],["10955","Shattered Dimensions",11,0.333,0.49,-0.805,-0.0027],["1127","Terra-1127",6,-0.519,0.745,0.419,-0.0086],["11542","Deadpool Corps",10,0.716,0.698,-0.014,-0.0065],["13526","FF animati 2006",2,0.67,-0.073,-0.739,-0.0063],["13625","Deadpool (videogioco)",11,-0.869,0.425,-0.255,-0.0055],["138","Terra-138",2,-0.558,0.747,-0.362,-0.0046],["1438","Terra-1438",1,0.948,-0.256,0.191,-0.0078],["15866","Fant4stic",6,-0.969,0.232,-0.09,-0.0074],["1602","1602",2,0.098,0.797,0.596,-0.0096],["17132","Guardiani Telltale",11,-0.701,0.69,-0.178,-0.0044],["205117","Reign of Apocalypse",11,-0.965,0.026,0.259,-0.0105],["21178","Guardiani (gioco)",11,-0.623,0.781,0.048,-0.0058],["21818","Star-Lord T'Challa",2,0.484,-0.068,-0.873,-0.005],["22145","Midnight Suns",11,-0.131,0.643,-0.755,-0.003],["22191","Terra-22191",2,0.82,0.029,-0.572,-0.007],["2772","Doctor Strange 2007",9,0.32,0.787,-0.528,-0.0035],["3010","Deadpool Corps",0,-0.04,-0.593,0.804,-0.0151],["30847","Marvel vs. Capcom",11,-0.985,-0.168,-0.039,-0.0086],["312500","Terra-312500",2,-0.682,-0.731,0.02,-0.0113],["31913","Terra-31913",2,-0.237,0.97,0.06,-0.0062],["32938","Killmonger",2,-0.734,0.588,-0.341,-0.0044],["332","Terra-332",2,-0.079,0.487,-0.87,-0.0026],["33734","Maximum Carnage",11,-0.966,-0.198,0.167,-0.0105],["47281","Punisher 2008",5,-0.031,-0.427,0.904,-0.0138],["50101","Terra-50101",2,-0.394,-0.306,-0.867,-0.0039],["50116","The Punisher (videogioco)",11,0.872,0.437,0.223,-0.0099],["50701","Marvel Nemesis",11,0.898,-0.115,-0.424,-0.0074],["51852","Avengers caduti",2,-0.911,-0.179,0.371,-0.0102],["53931","Terra-53931",2,0.085,0.608,-0.79,-0.0035],["555326","Next Avengers",5,0.247,0.672,-0.698,-0.003],["5724","Nick Fury 1998",1,0.717,-0.482,-0.504,-0.0083],["57780","Spidey Super Stories",6,0.468,-0.837,0.285,-0.0128],["58460","Man-Thing",10,-0.863,-0.307,-0.402,-0.005],["58470","Howard 1986",9,-0.968,0.211,0.135,-0.0082],["5901","Ultimate Destruction",11,-0.199,0.934,0.296,-0.0078],["600001","Captain America 1944",5,0.891,-0.18,0.416,-0.0118],["600026","Marvel Super Heroes",2,-0.584,0.603,-0.544,-0.0025],["617","Terra-617",2,-0.549,0.824,-0.143,-0.0039],["634962","Silver Surfer 1998",2,0.476,-0.706,0.524,-0.0106],["697064","Captain America 1990",9,0.562,-0.825,0.059,-0.0132],["700029","Generation X 1996",0,-0.459,-0.784,0.419,-0.0148],["700089","FF 1967",2,0.469,-0.813,-0.345,-0.0104],["700459","Spider-Woman 1979",2,-0.982,0.023,-0.189,-0.0078],["700974","The Thing 1979",2,-0.139,-0.285,-0.949,-0.0053],["71002","Friend or Foe",11,-0.718,-0.528,-0.454,-0.0074],["72124","Party Thor",2,0.391,0.182,-0.902,-0.0037],["730784","Avengers UTS",2,-0.545,-0.692,-0.473,-0.0084],["751263","Spider-Man Unlimited",2,0.36,-0.923,0.134,-0.013],["760207","Spider-Man TNAS",2,-0.752,-0.323,-0.575,-0.0052],["78909","Fantastici Quattro 1978",2,0.812,0.573,0.108,-0.0082],["81074","Web of Shadows",11,0.77,-0.223,0.598,-0.0141],["835","Terra-835",2,0.426,-0.728,-0.538,-0.0082],["838","Terra-838",0,0.596,-0.64,-0.486,-0.0087],["86445","Animazione",2,-0.266,-0.456,-0.849,-0.0047],["904913","Invincible Iron Man",1,-0.499,-0.433,0.751,-0.0159],["91233","Strange Supremo",2,-0.851,-0.446,-0.277,-0.0064],["94","Terra-94",2,-0.107,0.853,0.51,-0.0092],["94000","FF 1994",9,0.591,0.8,0.105,-0.0059],["96173","Dr. Strange 1978",0,-0.411,0.877,0.25,-0.0078],["96835","Edge of Time",11,-0.614,0.753,0.237,-0.0074],["CORPS","Deadpool Corps",1,0.723,0.183,-0.667,-0.0059],["DDR","Dr. Doom's Revenge",11,-0.927,0.23,-0.295,-0.0056],["DI2","Disney Infinity 2.0",11,-0.999,0.027,0.036,-0.0089],["KANG","Consiglio dei Kang",9,0.854,-0.02,0.521,-0.0123],["Q","Regno Quantico",0,-0.951,-0.214,-0.224,-0.008],["REALE","Mondo reale",5,0.278,0.826,0.49,-0.0086],["TRN064","X-Men: Destiny",11,0.578,0.102,-0.81,-0.004],["TRN250","Solarman",2,-0.058,0.988,0.141,-0.0057],["TRN765","Ultimate Alliance 3",11,0.27,-0.706,-0.654,-0.0065],["TRN838","Super Hero Adventures",9,-0.432,0.9,0.05,-0.0061],["TRN894","All-Winners Squad",2,0.134,-0.404,-0.905,-0.005],["TRN896","Battleworld",2,0.423,0.102,0.9,-0.014],["X2WR","Wolverine's Revenge",11,-0.523,-0.832,0.186,-0.0117],["XD","Phineas e Ferb",2,0.968,-0.133,-0.215,-0.0091]];
+// what the drawing of Battleworld needs: a direction and a weight for each region, its colour and its climate
+function ddBwData(){
+  const n = DD_BW.length, u = new Float32Array(n * 4), v = new Uint8Array(n * 4);
+  DD_BW.forEach((x, i) => { u.set(x.slice(3, 7), i * 4); const h = (i * 0.618) % 1, g = x[2] === 2 || x[2] === 11 || x[2] === 5, f = k => { const q = (k + h * 12) % 12, l = g ? 0.47 : 0.38; return l - 0.6 * Math.min(l, 1 - l) * Math.max(-1, Math.min(q - 3, 9 - q, 1)); }; v.set([f(0) * 255, f(8) * 255, f(4) * 255, x[2] * 17], i * 4); });
+  return { n, u, v };
+}
 const DD_ROOMS = {
 vetro: { t: 'Sala dei trofei', h: 'Pulisci il vetro col dito',
   async init(S){ S.L = ddTrophies(); const w = 200, h = Math.round(w * S.h / S.w); S.K = ddMk(w, h); S.kc = S.K.getContext('2d'); S.gl.tex('K', S.K); S.dr = []; S.lab = document.createElement('span'); S.ct.append(ddBtn('‹', () => this.go(S, -1), 'q', 'Teca precedente'), S.lab, ddBtn('›', () => this.go(S, 1), 'q', 'Teca seguente'), ddBtn('Fascicolo', () => { const ci = S.L[S.i]; ddPlayEnd(); openCard(ci, true); })); S.i = S.arg.i || 0; await this.go(S, 0); S.w0 = 0; },
@@ -760,12 +787,30 @@ lente: { t: 'Fascicolo a doppio volto', h: 'Trascina a destra e a sinistra per i
     if (O && O.requestPermission && COARSE) S.ct.append(ddBtn('Inclina il telefono', async e => { const b = e.currentTarget; try { if (await O.requestPermission() === 'granted'){ go(); b.remove(); } else S.hint('Senza il permesso puoi trascinare col dito'); } catch { S.hint('Qui l\'inclinazione non c\'è: trascina col dito'); } })); else if (O && COARSE) go(); },
   frame(S, t, dt){ const a = S.tl != null ? S.tl : S.dn ? S.dx1 : S.dx1 != null && t - S.lt < 2.5 ? S.dx1 : Math.sin(t * 0.8) * 1.02; S.x += (a - S.x) * Math.min(1, dt * 7); S.y += ((S.ty || 0) * 0.22 - S.y) * dt * 5; const m = Math.min(S.w, S.h); S.gl.draw('lent', { I: 'I', J: 'J', X: clamp(S.x, -1, 1), Ti: [-S.x * 0.42, S.y], Sz: S.h > S.w * 1.5 ? 0.41 : Math.min(0.37, S.h / m * 0.25), T: t }); },
   down(S){ S.dx1 = S.x; }, move(S, p){ S.dx1 = clamp((S.dx1 ?? 0) + p.dx / S.w * 3, -1, 1); S.lt = 1e9; }, up(S){ S.lt = S.t; } },
+cielo: { t: 'L\'altra Terra', h: 'Trascina per guardarti attorno',
+  // where it hangs: above New York, a hand's breadth from touching; from anywhere else it is seen in its true direction
+  place(S, la, lo){ const u = (a, o) => [Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)], r = Math.PI / 180, A = la * r, O = lo * r, n = u(40.75 * r, -73.98 * r), me = u(A, O), v = n.map((x, i) => x * 2.4 - me[i]), dot = w => v[0] * w[0] + v[1] * w[1] + v[2] * w[2]; S.C = [dot([-Math.sin(O), Math.cos(O), 0]), dot([-Math.sin(A) * Math.cos(O), -Math.sin(A) * Math.sin(O), Math.cos(A)]), dot(me)]; const L = Math.hypot(...S.C); S.paz = Math.atan2(S.C[0], S.C[1]); S.pel = Math.asin(S.C[2] / L); S.pra = Math.asin(Math.min(1, 1 / L)); },
+  where(S){ return ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][(Math.round(S.paz / (Math.PI / 4)) + 8) % 8]; },
+  async init(S){
+    const me = window.G6 && G6.me || (typeof G6 !== 'undefined' && G6.me); this.place(S, me ? me.la : 41.9, me ? me.lo : 12.5); S.yaw = S.paz - 0.12; S.pt0 = Math.max(0.2, Math.min(1.2, S.pel + 0.08)); S.vy = 0; await S.gl.terra();
+    const O = window.DeviceOrientationEvent, say = () => S.hint(S.pel + S.pra < 0.02 ? 'Da qui è sotto l\'orizzonte, dall\'altra parte del mondo' : S.pel > 1 ? 'Alza il telefono: è sopra la tua testa' : `Alza il telefono verso ${this.where(S)}`);
+    const go = () => { S.ori = v => { if (v.alpha == null) return; if (v.webkitCompassHeading != null && S.off == null && v.webkitCompassAccuracy >= 0 && Math.abs(v.beta) < 78) S.off = 360 - v.webkitCompassHeading - v.alpha; S.dv = [v.alpha + (S.off || 0), v.beta, v.gamma]; }; addEventListener('deviceorientation', S.ori); say(); if (navigator.geolocation && !me) navigator.geolocation.getCurrentPosition(p => { if (DP !== S) return; this.place(S, p.coords.latitude, p.coords.longitude); say(); }, () => {}, { timeout: 9000, maximumAge: 6e5 }); };
+    if (O && COARSE) S.ct.append(ddBtn('Cercala nel cielo vero', async e => { const b = e.currentTarget; try { if (!O.requestPermission || await O.requestPermission() === 'granted'){ b.remove(); go(); } else S.hint('Senza il permesso puoi trascinare col dito'); } catch { S.hint('Qui il telefono non dice dove guardi: trascina col dito'); } })); },
+  frame(S, t, dt){
+    let R, U, F; const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nr = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+    if (S.dv){ const r = Math.PI / 180, a = S.dv[0] * r + (S.turn || 0), b = S.dv[1] * r, g = S.dv[2] * r, cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g), X = [cA * cG - sA * sB * sG, cG * sA + cA * sB * sG, -cB * sG], Y = [-cB * sA, cA * cB, sB], Z = [cG * sA * sB + cA * sG, sA * sG - cA * cG * sB, cB * cG], th = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * r, c = Math.cos(th), s = Math.sin(th);
+      U = Y.map((y, i) => y * c + X[i] * s); F = Z.map(z => -z); if (S.F){ const k = Math.min(1, dt * 9); F = nr(S.F.map((x, i) => ddMix(x, F[i], k))); U = S.U.map((x, i) => ddMix(x, U[i], k)); } R = nr(cr(F, U)); U = cr(R, F); }
+    else { if (!S.dn){ S.yaw += S.vy * dt; S.vy *= Math.exp(-dt * 2.4); if (S.t < 4 && !S.tc) S.yaw = S.paz - 0.12 - 0.5 * Math.pow(1 - Math.min(1, S.t / 3.2), 3); } const y = S.yaw, p = S.pt0; F = [Math.sin(y) * Math.cos(p), Math.cos(y) * Math.cos(p), Math.sin(p)]; R = [Math.cos(y), -Math.sin(y), 0]; U = cr(R, F); }
+    S.F = F; S.U = U; const fo = Math.tan((S.h > S.w ? 68 : 52) * Math.PI / 360); S.gl.draw('cielo', { T: t, Ri: R, Up: U, Fw: F, C: S.C, Fo: fo, D: 'D', N: 'N' });
+    const c = S.c, k = S.h / 2 / fo, pj = v => { const z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2]; return z < 0.1 ? null : [S.w / 2 + (v[0] * R[0] + v[1] * R[1] + v[2] * R[2]) / z * k, S.h / 2 - (v[0] * U[0] + v[1] * U[1] + v[2] * U[2]) / z * k]; };
+    c.textAlign = 'center'; c.textBaseline = 'middle'; ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].forEach((l, i) => { const a = i * Math.PI / 4, q = pj([Math.sin(a), Math.cos(a), -0.055]); if (!q) return; c.font = ddUI(i % 2 ? 14 : 19, 700); c.fillStyle = i % 2 ? 'rgba(255,214,196,.6)' : 'rgba(255,232,220,.95)'; c.fillText(l, q[0], q[1]); });
+    if (S.pel + S.pra > 0.02 && Math.acos(clamp((F[0] * S.C[0] + F[1] * S.C[1] + F[2] * S.C[2]) / Math.hypot(...S.C), -1, 1)) > S.pra + Math.atan(fo * Math.min(1, S.w / S.h)) * 0.8){ const x = S.C[0] * R[0] + S.C[1] * R[1] + S.C[2] * R[2], y = -(S.C[0] * U[0] + S.C[1] * U[1] + S.C[2] * U[2]), a = Math.atan2(y, x), X = S.w / 2 + Math.cos(a) * (S.w / 2 - 34), Y = S.h / 2 + Math.sin(a) * Math.min(S.h / 2 - 130, S.w / 2); c.save(); c.translate(X, Y); c.rotate(a); c.fillStyle = '#ffe3d2'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-9, -11); c.lineTo(-4, 0); c.lineTo(-9, 11); c.fill(); c.restore(); } },
+  move(S, p){ const f = (S.h > S.w ? 68 : 52) * Math.PI / 180 / S.h; S.tc = 1; if (S.dv){ S.turn = (S.turn || 0) + p.dx * f; return; } S.yaw -= p.dx * f; S.vy = -p.dx * f / Math.max(0.01, S.dt) * 0.5; S.pt0 = clamp(S.pt0 + p.dy * f, -0.5, 1.45); } },
 bw: { t: 'Battleworld', h: 'Giralo, allargalo con due dita, tocca una regione',
   async init(S){
-    const n = DD_BW.length, u = new Float32Array(n * 4), v = new Uint8Array(n * 4), pi = new Map(), ci = new Map();
+    const { n, u, v } = ddBwData(), pi = new Map(), ci = new Map();
     META.prodUni.forEach((U, p) => { if (U) pi.set(U.uc, (pi.get(U.uc) || 0) + 1); }); for (const c of CARDS.cards) ci.set(c.uc, (ci.get(c.uc) || 0) + 1);
     S.N = DD_BW.map(x => [pi.get(x[0]) || 0, ci.get(x[0]) || 0]);
-    DD_BW.forEach((x, i) => { u.set(x.slice(3, 7), i * 4); const h = (i * 0.618) % 1, g = x[2] === 2 || x[2] === 11 || x[2] === 5, f = k => { const q = (k + h * 12) % 12, l = g ? 0.47 : 0.38; return l - 0.6 * Math.min(l, 1 - l) * Math.max(-1, Math.min(q - 3, 9 - q, 1)); }; v.set([f(0) * 255, f(8) * 255, f(4) * 255, x[2] * 17], i * 4); });
     S.U = u; S.gl.tex('V', { data: v, w: n, h: 1 }, { near: 1 }); S.M = ddM3(ddRY(-0.35), ddRX(-0.1)); S.z = 0.1; S.Z = 0.43; S.vx = 0.12; S.vy = 0; S.se = -1; S.go = ddBtn('Vola al suo ramo', () => { const uc = DD_BW[S.se][0], best = [...META.lineInfo].filter(([k]) => META.uni.get(k) && META.uni.get(k).uc === uc).sort((a, b) => b[1].prods.length - a[1].prods.length)[0]; ddPlayEnd(); if (MV.on) mvInstantOff(); if (best) goUni(best[0]); else toast('Questo universo non ha un ramo suo sulla mappa'); }); S.go.hidden = true; S.ct.append(S.go); },
   pj(S, q){ const M = S.M, m = Math.min(S.w, S.h), n = [0, 1, 2].map(i => M[i] * q[0] + M[3 + i] * q[1] + M[6 + i] * q[2]); return [S.w / 2 + n[0] * S.z * m, S.h * 0.46 - n[1] * S.z * m, n[2]]; },
   frame(S, t, dt){
@@ -832,16 +877,143 @@ async function ddIncursione(I){ // I = P1.intro, with its black screen already t
   S.last = performance.now(); requestAnimationFrame(frame);
 }
 
+/* ================= 11b. the portal: a circle drawn with the finger on the map opens onto the Mondo 616 ================= */
+// is the end of the path a circle? (screen pixels; needs a closed, round, quick turn)
+function ptLoop(P){
+  const n = P.length, e = P[n - 1], mx = Math.min(innerWidth, innerHeight) * 0.47; let a = 0, hot = 0;
+  for (let i = n - 2; i > 0; i--){
+    const p = P[i - 1], q = P[i], r = P[i + 1]; let d = Math.atan2(r[1] - q[1], r[0] - q[0]) - Math.atan2(q[1] - p[1], q[0] - p[0]); d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > 1.5) break; a += d;
+    if (e[2] - p[2] > 4200 || Math.abs(a) > 8) break; const A = Math.abs(a); if (A < 2.8) continue;
+    let x = 0, y = 0, m = n - i + 1; for (let k = i - 1; k < n; k++){ x += P[k][0]; y += P[k][1]; } x /= m; y /= m; let R = 0, v = 0; for (let k = i - 1; k < n; k++) R += Math.hypot(P[k][0] - x, P[k][1] - y) / m; for (let k = i - 1; k < n; k++) v += Math.abs(Math.hypot(P[k][0] - x, P[k][1] - y) - R) / m;
+    if (R < 38 || R > mx || v / R > 0.24) continue; hot = Math.max(hot, A); if (A > 5 && Math.hypot(e[0] - p[0], e[1] - p[1]) < R * 0.8) return { x, y, r: R };
+  }
+  return { hot };
+}
+function ptMove(e){
+  const P = PT.path, l = P[P.length - 1]; if (!l) return; if (Math.hypot(e.clientX - l[0], e.clientY - l[1]) < 11) return; P.push([e.clientX, e.clientY, performance.now()]); if (P.length > 220) P.shift(); if (P.length < 10) return;
+  const c = ptLoop(P); if (c.r){ PT.path = []; drag = null; stage.classList.remove('panning'); stopMotion(); ptOpen(c.x, c.y, c.r); return; }
+  if (c.hot > 3.4){ PT.hot = performance.now(); ptSpark(e.clientX, e.clientY, Math.atan2(l[1] - e.clientY, l[0] - e.clientX), 4, 150); ptGo(); }
+}
+function ptSpark(x, y, a, n, v){ if (reduced()) return; for (let i = 0; i < n; i++){ const q = a + (Math.random() - 0.5) * 1.1, s = v * (0.4 + Math.random()); PT.sp.push([x, y, Math.cos(q) * s, Math.sin(q) * s - 20, 1, 1.1 + Math.random() * 1.6]); } if (PT.sp.length > 420) PT.sp.splice(0, PT.sp.length - 420); }
+function ptCv(){
+  if (PT.cv) return PT.cv; const c = PT.cv = document.createElement('canvas'); c.id = 'ddPt'; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Portale per il Mondo 616'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:190;pointer-events:none;touch-action:none;transition:opacity .45s'; document.body.append(c);
+  c.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); const p = PT.p; if (!p || p.go || performance.now() - p.t0 < 350) return; if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r + 18) ptEnter(); else p.bye = true; });
+  for (const t of ['pointermove', 'pointerup', 'touchstart', 'click', 'wheel']) c.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  return c;
+}
+async function ptOpen(x, y, r){
+  if (PT.p || DP) return; const c = ptCv(), p = PT.p = { x, y, r: Math.max(r, 56), o: 0, z: 0, t0: performance.now() }; p.r0 = p.r; c.style.opacity = 1; c.style.pointerEvents = 'auto'; if (navigator.vibrate) navigator.vibrate(35); ptGo(); needMondi().catch(() => {});
+  try { if (!PT.gl){ PT.gl = new DdGl(document.createElement('canvas')); } await PT.gl.terra(); p.ok = true; } catch (e){ console.error(e); p.ok = true; p.no = true; }
+  if (PT.p === p) toast('Toccalo per passarci attraverso');
+}
+function ptEnter(){ const p = PT.p; p.go = performance.now(); $('#toast').hidden = true; ptGo(); }
+async function ptPass(p){ // the screen is all Earth: underneath, the Mondo 616 opens
+  p.on = true; try { await needMondi(); await w6Open(); } catch (e){ console.error(e); toast('Il Mondo 616 non si è aperto: riprova'); }
+  PT.cv.style.opacity = 0; PT.cv.style.pointerEvents = 'none'; setTimeout(() => { if (PT.p === p) ptEnd(); }, 480);
+}
+function ptEnd(){ PT.p = null; PT.sp = []; if (PT.gl){ PT.gl.free(); PT.gl = null; } const c = PT.cv; c.style.pointerEvents = 'none'; c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+function ptGo(){ if (!PT.raf){ PT.last = performance.now(); PT.raf = requestAnimationFrame(ptTick); } }
+function ptTick(now){
+  PT.raf = 0; const cv = ptCv(), dt = Math.min(0.05, (now - PT.last) / 1000), d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight, t = now / 1000, p = PT.p; PT.last = now; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.lineCap = c.lineJoin = 'round';
+  if (p){
+    if (p.bye || (!p.go && now - p.t0 > 25000)){ p.o -= dt * 2.6; if (p.o <= 0){ ptEnd(); return; } } else p.o = Math.min(1, p.o + dt * (p.ok ? 1.5 : 0.5)); const far = Math.hypot(w, h);
+    if (p.go){ p.z = Math.min(1, p.z + dt * 0.95); p.r = p.r0 + (far - p.r0) * Math.pow(p.z, 2.3); const e = 1 - Math.exp(-dt * 3); p.x += (w / 2 - p.x) * e; p.y += (h / 2 - p.y) * e; if (p.z >= 1 && !p.on) ptPass(p); }
+    const r = p.r * ddS(0, 1, p.o);
+    if (r > 3){
+      c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, 6.2832); c.clip(); c.fillStyle = '#020308'; c.fillRect(0, 0, w, h); const mm = Math.min(w, h), q = Math.min(r, mm * 0.62);
+      if (p.ok && !p.no && q < r){ const gl = PT.gl, k = Math.min(d, 1.5), W = Math.round(w * k), H = Math.round(h * k); if (gl.cv.width !== W || gl.cv.height !== H){ gl.cv.width = W; gl.cv.height = H; } gl.draw('solo', { T: t, A: [(p.x - w / 2) / mm, (h / 2 - p.y) / mm, (0.39 + p.z * 0.02) * 2 * q / mm], sA: t * 0.12 + 3.3, ti: 0.35, md: 0, X: DD.x * 0.7, Gr: 0, Z: 1, V: [0, 1], D: 'D', N: 'N' }); c.drawImage(gl.cv, 0, 0, w, h); }
+      else if (p.ok && !p.no){ const px = Math.max(64, Math.min(960, Math.round(2 * q * Math.min(d, 1.6)))), gl = PT.gl; if (gl.cv.width !== px || gl.cv.height !== px) gl.cv.width = gl.cv.height = px; gl.draw('solo', { T: t, A: [0, 0, 0.39 + p.z * 0.02], sA: t * 0.12 + 3.3, ti: 0.35, md: 0, X: DD.x * 0.7, Gr: 0, Z: 1, V: [0, 1], D: 'D', N: 'N' }); c.drawImage(gl.cv, p.x - q, p.y - q, 2 * q, 2 * q); } c.restore();
+    }
+    if (r < far * 0.8){
+      c.globalCompositeOperation = TEMA.day ? 'source-over' : 'lighter'; for (let k = 0; k < 3; k++){ c.beginPath(); for (let i = 0; i <= 90; i++){ const a = i / 90 * 6.2832, j = r + Math.sin(a * 9 + t * 13 + k * 2) * 2.5 + Math.sin(a * 23 - t * 21) * 2; i ? c.lineTo(p.x + Math.cos(a) * j, p.y + Math.sin(a) * j) : c.moveTo(p.x + Math.cos(a) * j, p.y + Math.sin(a) * j); } c.strokeStyle = ['#ff7a1a33', '#ff9a3a88', '#fff0c8'][k]; c.lineWidth = [18, 5, 1.8][k]; c.stroke(); } c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 7; i++){ const a = Math.random() * 6.2832; ptSpark(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, a + 1.35, 1, 170 + r * 0.5); }
+    }
+  } else if (PT.path.length > 2 && now - PT.hot < 260){ // the trail of a circle that is closing
+    const P = PT.path, i0 = Math.max(0, P.length - 60); c.beginPath(); for (let i = i0; i < P.length; i++) i > i0 ? c.lineTo(P[i][0], P[i][1]) : c.moveTo(P[i][0], P[i][1]); c.strokeStyle = '#ff8a2a66'; c.lineWidth = 12; c.stroke(); c.strokeStyle = '#ffe3a8'; c.lineWidth = 2.5; c.stroke();
+  }
+  c.globalCompositeOperation = TEMA.day ? 'source-over' : 'lighter'; for (const s of PT.sp){ s[4] -= dt * s[5]; if (s[4] <= 0) continue; s[3] += 260 * dt; const x = s[0], y = s[1]; s[0] += s[2] * dt; s[1] += s[3] * dt; c.globalAlpha = s[4]; c.beginPath(); c.moveTo(x - s[2] * 0.03, y - s[3] * 0.03); c.lineTo(s[0], s[1]); c.strokeStyle = s[4] > 0.6 ? '#fff2c9' : '#ff9a3c'; c.lineWidth = 1.2 + s[4] * 1.2; c.stroke(); } PT.sp = PT.sp.filter(s => s[4] > 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  if (PT.p || PT.sp.length || (PT.path.length && now - PT.hot < 260)) PT.raf = requestAnimationFrame(ptTick);
+}
+addEventListener('keydown', e => { const p = PT.p; if (!p || p.go) return; if (e.key === 'Escape'){ e.stopImmediatePropagation(); p.bye = true; } else if (e.key === 'Enter'){ e.stopImmediatePropagation(); ptEnter(); } }, true);
+
+/* ================= 11c. folding the map: hold the tag of a universe and the sheet bends until the two places touch ================= */
+const foName = t => /^\s*U-?\s*(TRN\s*\d+|\d+)\s*$/.exec(t || '');
+function foAt(p){ // the tag (or the branch) of a universe under the finger
+  if (!META.ready || CHR.on) return null; const w = s2w(p.x, p.y), m = 15 / view.z; let best = null, bd = 1e9;
+  for (const it of doc.items){ if (it.t !== 'text' || it.lh * view.z < 4.5) continue; if (w.x < it.x - m || w.x > it.x + it.w + m || w.y < it.y - m || w.y > it.y + it.h + m) continue; const q = foName(it.txt); if (!q) continue; const b = vbox(it), d = Math.hypot((b[0] + b[2]) / 2 - w.x, (b[1] + b[3]) / 2 - w.y); if (d < bd){ bd = d; best = { uc: q[1].replace(/\s/g, ''), x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }; } }
+  if (!best){ const l = lineNear(p, 13), key = l && META.lineUni.get(l.id), U = key && META.uni.get(key); if (U && U.uc !== '616') best = { uc: U.uc, x: w.x, y: w.y }; }
+  return best;
+}
+function foDest(L){ // where that universe lives on the map; from its home, the farthest place where it shows up again
+  const U = [...META.uni.values()].find(u => u.uc === L.uc), inf = U && META.lineInfo.get(U.key), its = inf ? inf.lines.map(id => byId.get(id)).concat(inf.prods.map(i => byId.get(CARDS.prods[i][0]))).filter(Boolean) : [], logo = inf && inf.prods.map(i => byId.get(CARDS.prods[i][0])).filter(Boolean), home = its.length ? unionBox(its) : null;
+  const tags = []; for (const it of doc.items){ const q = it.t === 'text' && foName(it.txt); if (q && q[1].replace(/\s/g, '') === L.uc){ const b = vbox(it); tags.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); } }
+  const inHome = home && L.x > home.x - 120 && L.x < home.r + 120 && L.y > home.y - 120 && L.y < home.b + 120;
+  if (home && !inHome){ const g = logo && logo.sort((a, b) => Math.hypot(a.x - L.x, a.y - L.y) - Math.hypot(b.x - L.x, b.y - L.y))[0]; return g ? { x: g.x + g.w / 2, y: g.y + g.h / 2 } : { x: (home.x + home.r) / 2, y: (home.y + home.b) / 2 }; }
+  return tags.filter(t => Math.hypot(t.x - L.x, t.y - L.y) > 500).sort((a, b) => Math.hypot(b.x - L.x, b.y - L.y) - Math.hypot(a.x - L.x, a.y - L.y))[0] || null;
+}
+async function foStart(L){
+  const B = foDest(L), lab = 'U-' + L.uc; if (!B || Math.hypot(B.x - L.x, B.y - L.y) < 60){ toast(`${lab} è solo qui`); return; }
+  if (navigator.vibrate) navigator.vibrate(18); const D = Math.hypot(B.x - L.x, B.y - L.y), dir = [(B.x - L.x) / D, (B.y - L.y) / D], pp = dir[0] >= 0 ? [-dir[1], dir[0]] : [dir[1], -dir[0]], M = [(L.x + B.x) / 2, (L.y + B.y) / 2], z2 = clamp(view.z, 0.3, 0.8), W = stageRect.width, H = stageRect.height;
+  Object.assign(FO, { st: 'wait', hold: true, X: 0, A: L, B, lab, D, dir, pp, M, W, H, v0: { ...view }, v1: { ...view }, v2: { z: z2, tx: W / 2 - B.x * z2, ty: H / 2 - B.y * z2 }, t: 0, dn: 0, last: performance.now(), tx: null });
+  if (reduced()){ FO.st = ''; pushBack(); flyTo(FO.v2, 0); foThread(); return; }
+  const hw = D / 2, c = [[-1.22, -0.6], [1.22, -0.6], [-1.22, 0.6], [1.22, 0.6]].map(([a, b]) => [M[0] + (dir[0] * a + pp[0] * b) * hw, M[1] + (dir[1] * a + pp[1] * b) * hw]), x0 = Math.min(...c.map(q => q[0])), y0 = Math.min(...c.map(q => q[1])), x1 = Math.max(...c.map(q => q[0])), y1 = Math.max(...c.map(q => q[1])), mx = COARSE ? 2048 : 3072, sc = Math.min(mx / (x1 - x0), mx / (y1 - y0), 2.4), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc)); FO.box = [x0, y0, w / sc, h / sc];
+  try {
+    if (!FO.el){ FO.el = document.createElement('div'); FO.el.style.cssText = 'position:absolute;inset:0;z-index:60;pointer-events:none;opacity:0;background:#05060a'; stage.append(FO.el); } FO.el.replaceChildren(); FO.el.style.opacity = 0; FO.el.hidden = false; const cv = document.createElement('canvas'), c2 = document.createElement('canvas'), k = Math.min(devicePixelRatio || 1, COARSE ? 1.7 : 2); for (const q of [cv, c2]){ q.width = Math.round(W * k); q.height = Math.round(H * k); q.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; FO.el.append(q); } FO.k = k; FO.c = c2.getContext('2d'); FO.gl = new DdGl(cv);
+    const O = []; for (let i = 0; i < 100; i++) for (let j = 0; j < 8; j++){ const a = i / 50 - 1, b = (i + 1) / 50 - 1, e = j / 4 - 1, f = (j + 1) / 4 - 1; O.push(a, e, b, e, a, f, b, e, b, f, a, f); } FO.ms = FO.gl.mesh(new Float32Array(O), [['aP', 2]]); FO.ms.depth = 1;
+    for (let n = 0; n < 4; n++){ while (posterWait) await new Promise(r => setTimeout(r, 60)); const got = await new Promise(res => { posterWait = res; renderer.region({ id: 'poster', s: sc, x: x0, y: y0, w, h }); setTimeout(() => res(null), 6000); }); posterWait = null; if (!got) break; FO.gl.tex('I', got.bmp); FO.tx = true; if (got.bmp.close) got.bmp.close(); if (got.ok || !FO.hold) break; if (FO.st === 'wait'){ FO.st = 'fold'; FO.last = performance.now(); requestAnimationFrame(foTick); } await new Promise(r => setTimeout(r, 350)); if (!FO.st) return; }
+    if (!FO.tx) throw new Error('piega'); if (FO.st === 'wait'){ if (!FO.hold){ foEnd(); return; } FO.st = 'fold'; FO.last = performance.now(); requestAnimationFrame(foTick); }
+  } catch (e){ console.error(e); foEnd(); pushBack(); flyTo(FO.v2, 900); foThread(); }
+}
+function foEnd(){ FO.st = ''; if (FO.gl){ FO.gl.free(); FO.gl = null; } if (FO.el){ FO.el.hidden = true; FO.el.replaceChildren(); } schedule(); }
+const foN = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); }, foX = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], foD = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function foCam(v, e){ // from flat over the map, exactly as it is on the screen, to the side of the folded sheet
+  const { dir, pp, M, D, W, H } = FO, hw = D / 2, fc = 1.5 * H, c = [((W / 2 - v.tx) / v.z - M[0]), ((H / 2 - v.ty) / v.z - M[1])], s0 = (c[0] * dir[0] + c[1] * dir[1]) / hw, q0 = (c[0] * pp[0] + c[1] * pp[1]) / hw, h0 = fc / (v.z * hw), h1 = Math.max(fc * 1.5 / (0.72 * H), fc * 1.2 / (0.98 * W)), k = ddS(0, 0.8, e), o = ddS(0.06, 1, e), sg = dir[0] >= 0 ? 1 : -1;
+  const F1 = foN([0.62 * sg, -0.34, -0.72]), F = foN([0, 1, 2].map(i => ddMix([0, -1, 0][i], F1[i], o))), u0 = [-dir[1], 0, -pp[1]], r0 = [dir[0], 0, pp[0]]; let U = [0, 1, 2].map(i => ddMix(u0[i], [0, 1, 0][i], o)); U = foN(U.map((x, i) => x - F[i] * foD(U, F))); let R = foX(F, U); if (foD(R, r0) < 0) R = R.map(x => -x); R = foN(R);
+  const dist = Math.exp(ddMix(Math.log(h0), Math.log(h1), k)), ty = 0.5 * ddS(0.3, 1, e), T = [ddMix(s0, 0, k), ty, ddMix(q0, 0, k)]; return { P: T.map((x, i) => x - F[i] * dist), F, U, R, fc, dist };
+}
+function foPt(s, q, X){ const th = Math.max(X * Math.PI, 0.0004), m = 0.2, k = th / m, o = Math.abs(s) < m / 2 ? s : Math.sign(s) * m / 2, g = k * o; return [Math.sin(g) / k + Math.cos(g) * (s - o), (1 - Math.cos(g)) / k + Math.sin(g) * (s - o), q]; }
+function foTick(now){
+  if (!FO.st || !FO.gl) return; const dt = Math.min(0.05, Math.max(0.001, (now - FO.last) / 1000)); FO.last = now; FO.t += dt; const S = FO, c = S.c;
+  if (S.st === 'fold'){ S.X = clamp(S.X + (S.hold ? dt * 0.52 : -dt * 1.2), 0, 1); if (S.X >= 1){ S.st = 'touch'; S.dn = 0; if (navigator.vibrate) navigator.vibrate(45); } else if (S.X <= 0 && !S.hold){ foEnd(); return; } }
+  else if (S.st === 'touch'){ S.dn += dt; if (S.dn > 0.6){ S.st = 'pass'; pushBack(); S.v1 = S.v2; view.z = S.v2.z; view.tx = S.v2.tx; view.ty = S.v2.ty; applyView(); } }
+  else if (S.st === 'pass'){ S.X = Math.max(0, S.X - dt * 0.8); if (S.X <= 0){ S.dn += dt; if ((S.dn > 0.75 && frameMiss === 0) || S.dn > 3){ S.st = 'out'; S.out = 1; foThread(); } } }
+  else if (S.st === 'out'){ S.out -= dt * 4; if (S.out <= 0){ foEnd(); return; } }
+  const e = S.X * S.X * (3 - 2 * S.X), C = foCam(S.v1, e), [bx, by, bw, bh] = S.box, hw = S.D / 2; S.el.style.opacity = S.st === 'out' ? Math.max(0, S.out) : S.st === 'fold' ? ddS(0, 0.07, S.X).toFixed(3) : 1;
+  const far = C.dist * 4 + 8, near = Math.max(0.001, C.dist * 0.04), u = [(S.M[0] - bx) / bw, (S.M[1] - by) / bh], R = [S.W, S.H];
+  S.gl.draw('solo', { T: S.t, A: [0, 0, 0.0001], sA: 0, ti: 0, md: 0, X: DD.x * 0.5, Gr: 0.2, Z: 0.85, V: [0, 1] }); S.gl.draw('lisc', { R, T: S.t, I: 'I', Co: DD.x > 0.5 ? [0.9, 0.3, 0.16] : [0.25, 0.85, 0.6], Tm: u, Td: [S.dir[0] * hw / bw, S.dir[1] * hw / bh], Tq: [S.pp[0] * hw / bw, S.pp[1] * hw / bh], X: e, Fc: C.fc, Cp: C.P, Cr: C.R, Cu: C.U, Cf: C.F, Nr: near, Fr: far }, S.ms, true);
+  const pj = p => { const r = p.map((x, i) => x - C.P[i]), z = foD(r, C.F); return z < near ? null : [S.W / 2 + foD(r, C.R) * C.fc / z, S.H / 2 - foD(r, C.U) * C.fc / z]; }, a = pj(foPt(-1, 0, e)), b = pj(foPt(1, 0, e)), g = S.st === 'touch' ? 1 : S.st === 'pass' ? S.X : ddS(0.8, 1, S.X) * 0.7;
+  c.setTransform(S.k, 0, 0, S.k, 0, 0); c.clearRect(0, 0, S.W, S.H); c.lineCap = c.lineJoin = 'round'; const col = DD.x > 0.5 ? '255,150,110' : '150,255,200';
+  if (a && b && S.X > 0.25 && S.st !== 'pass' && S.st !== 'out'){ c.globalCompositeOperation = 'lighter'; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, fr = Math.floor(S.t * 14); for (let i = 0; i < 3; i++){ c.beginPath(); c.moveTo(a[0], a[1]); for (let j = 1; j < 14; j++){ const h = Math.sin((fr * 7 + i * 31 + j * 12.9) * 78.233) * 43758.5, o = ((h - Math.floor(h)) - 0.5) * Math.min(46, l * 0.22) * Math.sin(Math.PI * j / 14); c.lineTo(a[0] + dx * j / 14 - dy / l * o, a[1] + dy * j / 14 + dx / l * o); } c.lineTo(b[0], b[1]); c.strokeStyle = `rgba(${col},${0.2 + g * 0.6})`; c.lineWidth = 1 + g * 2; c.stroke(); } c.globalCompositeOperation = 'source-over'; }
+  if (S.st === 'touch' && a && b){ const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, q = Math.sin(Math.min(1, S.dn / 0.6) * Math.PI / 2), G = c.createRadialGradient(x, y, 0, x, y, S.H * 0.75 * q + 1); G.addColorStop(0, `rgba(255,252,244,${q})`); G.addColorStop(0.35, `rgba(${col},${0.75 * q})`); G.addColorStop(1, `rgba(${col},0)`); c.fillStyle = G; c.fillRect(0, 0, S.W, S.H); } else if (S.st === 'pass' && S.X > 0){ c.fillStyle = `rgba(240,255,247,${(0.8 * ddS(0.72, 1, S.X)).toFixed(3)})`; c.fillRect(0, 0, S.W, S.H); }
+  const an = S.st === 'out' ? Math.max(0, S.out) : S.st === 'pass' ? 1 - ddS(0, 0.4, 1 - S.X) : ddS(0.05, 0.25, S.X); if (an > 0.01) for (const [p, t, dy] of [[a, 'Qui', -26], [b, S.lab, 26]]){ if (!p || S.st === 'touch') continue; c.globalAlpha = an; c.fillStyle = '#fff'; c.beginPath(); c.arc(p[0], p[1], 4, 0, 6.2832); c.fill(); c.strokeStyle = `rgb(${col})`; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 10 + 2 * Math.sin(S.t * 5), 0, 6.2832); c.stroke(); c.font = ddUI(16, 700); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(t, p[0], p[1] + dy); c.fillStyle = '#fff'; c.fillText(t, p[0], p[1] + dy); c.globalAlpha = 1; }
+  requestAnimationFrame(foTick);
+}
+// the thread behind you: pull it (or tap it) and you are back where you were
+function foThread(){ FO.th = { a: FO.A, b: FO.B, v: FO.v0, t0: performance.now() }; schedule(); }
+function foKnob(){ // where the thread leaves the screen
+  const t = FO.th; if (!t || MV.on || CHR.on || editing) return null; const a = w2s(t.a.x, t.a.y), b = w2s(t.b.x, t.b.y), W = stageRect.width, H = stageRect.height, top = 118, bot = H - 84, L = 34, dx = a.x - b.x, dy = a.y - b.y; if (b.x < 0 || b.x > W || b.y < 0 || b.y > H) return null; let u = 1; if (dx) u = Math.min(u, ((dx > 0 ? W - L : L) - b.x) / dx); if (dy) u = Math.min(u, ((dy > 0 ? bot : top) - b.y) / dy); if (u >= 1 || u < 0.0001) return null; return { x: b.x + dx * u, y: b.y + dy * u, b, a, ang: Math.atan2(dy, dx) };
+}
+function foGrab(p){ const k = !FO.st && foKnob(); if (!k || Math.hypot(p.x - k.x, p.y - k.y) > 30) return false; FO.th.p = p; schedule(); return true; }
+function foPull(p){ if (FO.th){ FO.th.p = p; schedule(); } }
+function foBack(){ const t = FO.th; if (!t) return; FO.th = null; if (navigator.vibrate) navigator.vibrate(12); flyTo(t.v, 850); schedule(); }
+HOOK.frame.push(now => {
+  const t = FO.th; if (!t) return; const k = foKnob(); if (!k) return; const c = mctx2, d = dprNow, q = t.p || k, gr = clamp((now - t.t0) / 500, 0, 1), x = ddMix(k.b.x, q.x, gr), y = ddMix(k.b.y, q.y, gr), red = DD.x > 0.5, col = TEMA.day ? (red ? '186,52,22' : '14,120,84') : red ? '255,140,100' : '120,245,190';
+  c.save(); c.setTransform(d, 0, 0, d, 0, 0); c.lineCap = 'round'; c.beginPath(); c.moveTo(k.b.x, k.b.y); c.lineTo(x, y); const ex = [x + Math.cos(k.ang) * 60, y + Math.sin(k.ang) * 60]; c.lineTo(ex[0], ex[1]); c.strokeStyle = `rgba(${col},.22)`; c.lineWidth = 7; c.stroke(); c.strokeStyle = `rgb(${col})`; c.lineWidth = 1.8; c.stroke();
+  c.beginPath(); c.arc(x, y, 17, 0, 6.2832); c.fillStyle = TEMA.day ? '#fffaf0' : '#0c1512'; c.fill(); c.strokeStyle = `rgb(${col})`; c.lineWidth = 2; c.stroke(); c.save(); c.translate(x, y); c.rotate(k.ang); c.beginPath(); c.moveTo(-5, -6); c.lineTo(3, 0); c.lineTo(-5, 6); c.moveTo(2, -6); c.lineTo(10, 0); c.lineTo(2, 6); c.lineWidth = 2.2; c.stroke(); c.restore(); c.restore(); if (gr < 1) schedule();
+});
+
 /* ================= 12. the panel «Vista della mappa»: themes, the lever's rooms, the opening ================= */
 HOOK.lay.push(el => {
   const sc = $('.lp-sc', el); if (!sc) return; const ch = (g, o, cur) => o.map(([k, t]) => `<button class="fch${cur === k ? ' on' : ''}" data-dt="${g}" data-k="${k}" aria-pressed="${cur === k}">${t}</button>`).join(''), gg = Math.min(364, Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 18)) / 864e5)));
   sc.insertAdjacentHTML('afterbegin', `<h5>Doomsday</h5><div class="lp-g"><span>Tema</span><div>${ch('tema', [['anno', 'Un anno verso l\'oro'], ['destino', 'Destino'], ['oro', 'God Emperor'], ['classico', 'Classico']], TEMA.id)}</div></div>${TEMA.id === 'anno' ? `<p class="lp-n">Giorno ${gg} di 364: il verde vira piano verso l'oro, fino a Secret Wars.</p>` : ''}
     <div class="lp-g"><span>Apertura</span><div>${ch('aper', [['inc', 'Incursione'], ['bang', 'Big bang'], ['no', 'Nessuna']], introPref())}</div></div>
     <div class="lp-tg"><label><input type="checkbox" data-dweb${DD.web ? ' checked' : ''}><span><b>La ragnatela</b><small>un filo da ogni universo del film fino a Doomsday: pizzicalo</small></span></label></div>
-    <div class="lp-row"><button class="lp-b" data-dr="vetro">Sala dei trofei</button><button class="lp-b" data-dr="bw">Battleworld</button><button class="lp-b" data-dr="stark">Le facce di Stark</button></div>`);
+    <div class="lp-row"><button class="lp-b" data-dr="vetro">Sala dei trofei</button><button class="lp-b" data-dr="bw">Battleworld</button><button class="lp-b" data-dr="stark">Le facce di Stark</button><button class="lp-b" data-dr="cielo">L'altra Terra in cielo</button><button class="lp-b" data-dr="portale">Portale</button></div><p class="lp-n">Il portale si apre anche disegnando un cerchio col dito sulla mappa: dentro c'è il Mondo 616. Tieni premuta la targhetta di un universo (per esempio U-828 sotto Doomsday) e la mappa si piega fin lì.</p>`);
 });
 $('#layP').addEventListener('click', e => {
   const b = e.target.closest('[data-dt],[data-dr]'); if (!b) return; e.stopImmediatePropagation();
+  if (b.dataset.dr === 'portale'){ closeLayP(); if (!MV.on) ptOpen(innerWidth / 2, innerHeight * 0.42, Math.min(innerWidth, innerHeight) * 0.3); else toast('Il portale si apre dalla mappa'); return; }
   if (b.dataset.dr){ ddPlay(b.dataset.dr); return; }
   if (b.dataset.dt === 'tema') setTema(b.dataset.k, e.clientX || innerWidth / 2, e.clientY || innerHeight / 2); else { store.set(APERKEY, b.dataset.k); renderLayP(); }
 }, true);
