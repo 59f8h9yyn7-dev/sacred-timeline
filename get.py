@@ -23,7 +23,7 @@ for z in range(0, 4):
         for y in range(2 ** z):
             want.add((z, x, y))
 # areas: centre, half size in km at z14 (lower zooms: a few tiles around)
-areas = [(40.754, -73.984, 6.0), (40.73, -73.99, 3.0), (40.744, -73.86, 3.5), (37.79, -122.42, 5.0), (34.02, -118.75, 2.0), (51.507, -0.12, 2.5)]
+areas = [(45.24, 21.98, 4.5), (41.3346, -73.5968, 2.5), (21.0, -86.0, 2.0), (51.2, -115.2, 2.0), (38.8976, -77.0365, 2.0)]
 for la, lo, km in areas:
     for z in range(4, 15):
         n = 2 ** z
