@@ -14,10 +14,10 @@ function iwHeartBuild(W, T){
   const p = i => [...P[i], 0], q = i => [...I[i], D[i]]; F.push([q(3), p(2), q(0)], [q(4), p(10), q(1)], [p(6), q(0), q(2)], [p(6), q(1), q(2)], [q(0), q(3), q(2)], [q(1), q(4), q(2)], [p(0), q(3), q(2)], [p(0), q(4), q(2)]);
   const n = v3.cross; for (const s of [1, -1]) for (const f of F){ const v = f.map(a => [a[0], -a[1], a[2] * s]), k = n(v3.sub(v[1], v[0]), v3.sub(v[2], v[0])); if (k[2] * s < 0) v.reverse(); for (const a of v) pos.push(...a); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  const u = { uT: W.u.uT, uBe: { value: 0 }, uDim: { value: 1 } };
+  const u = { uT: W.u.uT, uBe: { value: 0 }, uDim: { value: 1 }, uBl: W.u.uBl };
   const m = iwMesh(W, g, { uniforms: u, vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; vP = position; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uT; uniform float uBe; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec3 n = normalize(vN), v = normalize(vV); float l = max(0.0, dot(n, normalize(vec3(-0.5, 0.7, 0.6)))), f = pow(1.0 - abs(dot(n, v)), 2.0), k = 0.5 + 0.5 * sin(uT * 1.9 + vP.x * 5.0 + vP.y * 7.0);
-      vec3 c = mix(vec3(0.0, 0.2, 0.1), vec3(0.16, 1.0, 0.52), l * 0.85 + 0.12 * k) + vec3(0.5, 1.0, 0.72) * (pow(l, 14.0) * 1.1 + f * 0.7) + vec3(0.2, 0.75, 0.42) * uBe * 0.75; gl_FragColor = vec4(c, 1.0); }` });
+    fragmentShader: `uniform float uT; uniform float uBe; uniform float uBl; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec3 n = normalize(vN), v = normalize(vV); float l = max(0.0, dot(n, normalize(vec3(-0.5, 0.7, 0.6)))), f = pow(1.0 - abs(dot(n, v)), 2.0), k = 0.5 + 0.5 * sin(uT * 1.9 + vP.x * 5.0 + vP.y * 7.0);
+      vec3 c = mix(vec3(0.0, 0.2, 0.1), vec3(0.16, 1.0, 0.52), l * 0.85 + 0.12 * k) + vec3(0.5, 1.0, 0.72) * (pow(l, 14.0) * 1.1 + f * 0.7) + vec3(0.2, 0.75, 0.42) * uBe * 0.75; gl_FragColor = vec4(c * (1.0 - 0.86 * uBl), 1.0); }` }); m.layers.enable(1); // it takes part in the glow of the tree
   const gl = iwMesh(W, new T.PlaneGeometry(1, 1), { uniforms: { uSz: { value: 400 }, uA: { value: 1 } }, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, vertexShader: IW_BB, fragmentShader: `uniform float uA; varying vec2 vUv; void main(){ float r = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.2, 1.0, 0.52) * (exp(-r * r * 6.0) * 0.6 + exp(-r * 12.0) * 0.5) * uA, 1.0); }` });
   const NF = 18, NS = 14, fp = new Float32Array(NF * NS * 6), fc = new Float32Array(NF * NS * 6), fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3)); fg.setAttribute('color', new T.BufferAttribute(fc, 3));
   const fm = new T.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending }); W.mats.push(fm); const fl = W.add3(new T.LineSegments(fg, fm)); fl.frustumCulled = false; fl.renderOrder = 8; gl.renderOrder = 7; m.renderOrder = 9;
@@ -38,7 +38,7 @@ function iwHeart(now, t, dt, mo, grow){
   // the beat: two strokes, and the light runs up to the tips of the branches
   const T0 = 1.35, b = t % T0, be = Math.exp(-Math.pow((b - 0.1) * 11, 2)) + 0.6 * Math.exp(-Math.pow((b - 0.34) * 11, 2)); W.u.uBeat.value = H.off || reduced() ? 9 : b / T0 * 1.25 - 0.08;
   const s = IW_HS * (1 + be * 0.14) * vis * (H.off ? 1.12 : 1); H.m.position.set(...H.pos); H.m.scale.setScalar(s); H.m.rotation.set(0.12 * Math.sin(t * 0.9), Math.atan2(cam.position.x - H.pos[0], cam.position.z - H.pos[2]) + 0.35 * Math.sin(t * 0.6), 0.06 * Math.sin(t * 0.7)); H.u.uBe.value = be;
-  H.gl.position.set(...H.pos); H.gl.material.uniforms.uSz.value = s * (6.6 + be * 1.6); H.gl.material.uniforms.uA.value = (0.75 + be * 0.4) * vis;
+  H.gl.position.set(...H.pos); H.gl.material.uniforms.uSz.value = s * (6.6 + be * 1.6); H.gl.material.uniforms.uA.value = (0.75 + be * 0.4) * vis * (0.3 + 0.7 * smooth(250, 1300, v3.len(v3.sub([cam.position.x, cam.position.y, cam.position.z], H.pos)))); // close to it the halo would hide the bark
   // the threads that hold it
   const st = !H.off ? clamp(1 - D / 235, 0, 1) : 0; H.fl.visible = st > 0 && D > 4;
   if (H.fl.visible){ let o = 0; H.R.forEach(([a, y, w]) => {

@@ -6,7 +6,9 @@
    Stones glow at its roots, every family of universes is a limb and every universe a solar system at the tip of its twig.
    Built from the same data as the 2D multiverse (mvBuild); three.js is loaded only for this view. Without WebGL the 2D view stays. ================= */
 const M3_SRC = [new URL('vendor/three.module.min.js', location.href).href, 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js', 'https://unpkg.com/three@0.160.0/build/three.module.min.js'];
-const M3 = { T: null, loading: null, failed: false, R: null, scene: null, cam: null, key: '', W: null, t0: performance.now(), lastF: 0, dpr: 1, slow: 0,
+// how finely a phone draws the tree: smooth edges and 1.6 pixels per point, 2 if the frames stay quick (M3.up); after a closure with the 3D up, the old light drawing
+const M3_Q = [1.6, 1.25, 1, 0.85];
+const M3 = { up: 0, T: null, loading: null, failed: false, R: null, scene: null, cam: null, key: '', W: null, t0: performance.now(), lastF: 0, dpr: 1, slow: 0,
   ctl: { mode: 'free', yaw: 0, pitch: 0, vel: [0, 0, 0], look: [0, 0], orbit: null, oYaw: 0, oPitch: 0, oR: 100, keys: new Set(), ptrs: new Map(), fly: null, pinch: null },
   morph: null, plane: null };
 function m3GL(){ try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } }
@@ -31,6 +33,10 @@ function m3Sway(x, y, z, t, sw){
   return [a * Math.sin(t * 0.37 + y * 0.0045 + z * 0.002), a * 0.45 * Math.sin(t * 0.29 + x * 0.003 + 1.7), a * Math.cos(t * 0.33 + y * 0.004 + x * 0.0025)];
 }
 const M3_FOG = `uniform float uFog; uniform vec3 uFogC;`;
+// noise without textures; vnp closes on itself after k cells in x. grain = half a step of colour, so the dark gradients have no bands
+const M3_NOISE = `float m3h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float vnp(vec2 p, float k){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = mod(i.x, k), b = mod(i.x + 1.0, k); return mix(mix(m3h(vec2(a, i.y)), m3h(vec2(b, i.y)), f.x), mix(m3h(vec2(a, i.y + 1.0)), m3h(vec2(b, i.y + 1.0)), f.x), f.y); }`;
+const M3_GRAIN = `float m3g(float k){ vec3 q = fract(vec3(gl_FragCoord.xyx + fract(k * 91.7) * 97.0) * 0.1031); q += dot(q, q.yzx + 33.33); return (fract((q.x + q.y) * q.z) - 0.5) / 255.0; }`;
 const M3RGB = new Map();
 const m3Rgb = hex => { let c = M3RGB.get(hex); if (!c){ const v = rgbOf(hex); c = [v[0] / 255, v[1] / 255, v[2] / 255]; M3RGB.set(hex, c); } return c; };
 // if the page was closed by the phone while the 3D was up, the next visits draw it lighter (and after three times, flat)
@@ -74,9 +80,9 @@ function m3Layout(S){
     const w = (Math.sqrt(f.list.length) + 0.7) / wsum * 6.2832; f.a0 = acc; f.a1 = acc + w; f.am = acc + w / 2; acc += w;
     const pal = PAL.find(p => p[0] === f.g); f.name = pal ? pal[1] : f.g; f.col = paletteFor({ grp: f.g, uc: '', u: '' });
     const out = [Math.cos(f.am), 0, Math.sin(f.am)], lift = 0.8 + rnd() * 0.4;
-    f.p0 = [out[0] * 26, TH - 40, out[2] * 26];
+    f.p0 = [out[0] * 20, TH - 100, out[2] * 20];
     f.fork = [out[0] * 440, TH + 300 * lift, out[2] * 440];
-    f.p1 = v3.add(f.p0, v3.add(v3.mul(out, 50), [0, 190, 0]));
+    f.p1 = v3.add(f.p0, v3.add(v3.mul(out, 50), [0, 235, 0]));
     f.p2 = v3.sub(f.fork, v3.add(v3.mul(out, 170), [0, 30, 0]));
     f.n = f.list.reduce((a, s) => a + s.n, 0);
   }
@@ -127,9 +133,9 @@ function m3Layout(S){
 }
 
 /* ---- building the scene ---- */
-function m3Tube(B, pts, rad, seg, col, grow, dist0){
-  // a tube along pts (parallel-transported frames), into the shared buffers of the tree
-  const n = pts.length, base = B.pos.length / 3;
+function m3Tube(B, pts, rad, seg, col, grow, dist0, opt){
+  // a tube along pts (parallel-transported frames), into the shared buffers of the tree. opt: w = 1 wood / 0 a thread of light, gn = how gnarled
+  const n = pts.length, base = B.pos.length / 3, w = opt && opt.w != null ? opt.w : 1, gn = opt && opt.gn || 0, ph = base * 0.37, r0 = rad(0.3), K = Math.max(3, Math.round(6.2832 * r0 / (opt && opt.cell || 3.6))), cell = 6.2832 * r0 / K;
   let prevN = null, dist = dist0;
   for (let i = 0; i < n; i++){
     const p = pts[i], tg = v3.norm(v3.sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]));
@@ -138,15 +144,18 @@ function m3Tube(B, pts, rad, seg, col, grow, dist0){
     else { nr = v3.norm(v3.sub(prevN, v3.mul(tg, v3.dot(prevN, tg)))); }
     prevN = nr; const bn = v3.cross(tg, nr);
     if (i) dist += v3.len(v3.sub(p, pts[i - 1]));
-    const f = i / (n - 1), r = rad(f), g = grow(f);
-    for (let j = 0; j < seg; j++){
-      const a = j / seg * 6.2832, c = Math.cos(a), s = Math.sin(a), nx = nr[0] * c + bn[0] * s, ny = nr[1] * c + bn[1] * s, nz = nr[2] * c + bn[2] * s;
+    const f = i / (n - 1), r1 = rad(f), g = grow(f);
+    for (let j = 0; j <= seg; j++){ // the last point is the first again, so the bark closes on itself
+      const a = (j % seg) / seg * 6.2832, c = Math.cos(a), s = Math.sin(a), nx = nr[0] * c + bn[0] * s, ny = nr[1] * c + bn[1] * s, nz = nr[2] * c + bn[2] * s;
+      const r = gn ? r1 * (1 + gn * (0.6 * Math.sin(2 * a + dist * 0.021 + ph) + 0.5 * Math.sin(3 * a - dist * 0.034 + ph * 2) + 0.45 * Math.sin(dist * 0.052 + ph * 3 + Math.cos(a)))) : r1;
       B.pos.push(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r); B.nrm.push(nx, ny, nz); B.col.push(col[0], col[1], col[2]); B.grow.push(g); B.dist.push(dist);
+      B.bk.push(j / seg * K, dist / (cell * 4.6), K, w, cell);
     }
   }
+  const m = seg + 1;
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++){
-    const a = base + i * seg + j, b = base + i * seg + (j + 1) % seg, c2 = a + seg, d = b + seg;
-    B.idx.push(a, c2, b, b, c2, d);
+    const a = base + i * m + j, b = a + 1, c2 = a + m, d = b + m;
+    B.idx.push(a, b, c2, b, d, c2); // seen from outside
   }
   return dist;
 }
@@ -159,100 +168,158 @@ function m3Build(){
   const scene = M3.scene;
   const mat = (o) => { const m = new T.ShaderMaterial(o); W.mats.push(m); return m; };
   const add = o => { scene.add(o); W.objs.push(o); return o; };
-  const common = { uT: { value: 0 }, uSw: { value: 1 }, uFog: { value: 1 / (4300 * 4300) }, uFogC: { value: new T.Color(0.01, 0.045, 0.06) }, uGrow: { value: 1 }, uDead: { value: 0 }, uBeat: { value: 9 } };
+  const common = { uT: { value: 0 }, uSw: { value: 1 }, uFog: { value: 1 / (4300 * 4300) }, uFogC: { value: new T.Color(0.01, 0.045, 0.06) }, uGrow: { value: 1 }, uDead: { value: 0 }, uBeat: { value: 9 }, uBl: { value: 0 }, uPx: { value: 1 }, uFo: { value: new T.Vector4(0, 0, 0, 1) }, uFoK: { value: 0 } };
   W.u = common;
   /* the tree: trunk of braided time, roots with the six Stones, limbs, twigs, rings of the years */
-  const B = { pos: [], nrm: [], col: [], grow: [], dist: [], idx: [] }, H = L.H;
+  const B = { pos: [], nrm: [], col: [], grow: [], dist: [], bk: [], idx: [] }, H = L.H, full = !(COARSE && M3.lite), LIGHT = { w: 0 }, late = [];
+  const tip = (f, a, b) => Math.sqrt(clamp(f / a, 0, 1)) * Math.sqrt(clamp((1 - f) / b, 0, 1)); // both ends of a strand close to a point
   const gold = [0.2, 0.62, 0.5], white = [0.72, 1, 0.5], orange = [0.1, 0.4, 0.42], teal = [0.12, 0.5, 0.55];
-  const trunkPts = j => { const pts = []; for (let y = -30; y <= H + 30; y += 14){ const flare = 1 + 1.4 * Math.exp(-Math.max(0, y) / 110); const a = j * 6.2832 / 7 + y * 0.0085, r = (44 + 10 * Math.sin(y * 0.017 + j * 1.7)) * flare * (1 - 0.3 * Math.max(0, y) / H); pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); } return pts; };
-  for (let j = 0; j < 7; j++) m3Tube(B, trunkPts(j), f => 15 - 5 * f, 7, j % 2 ? gold : orange, f => 0.34 * f, 0);
-  m3Tube(B, [[0, -30, 0], [0, H / 2, 0], [0, H + 30, 0]].flatMap((p, i, a) => i ? Array.from({ length: 24 }, (_, k) => v3.lerp(a[i - 1], p, (k + 1) / 24)) : [p]), f => 30 - 10 * f, 10, white, f => 0.34 * f, 0);
+  const trunkPts = j => { const pts = []; for (let y = -190; y <= H + 70; y += full ? 11 : 14){ const dn = Math.max(0, -y - 10), flare = 1 + 1.4 * Math.exp(-Math.max(0, y) / 110); const a = j * 6.2832 / 7 + y * 0.0085, r = (44 + 10 * Math.sin(y * 0.017 + j * 1.7)) * flare * (1 - 0.3 * Math.max(0, y) / H) + dn * 1.15 + dn * dn * 0.006; pts.push([Math.cos(a) * r, y + dn * 0.35, Math.sin(a) * r]); } return pts; };
+  for (let j = 0; j < 7; j++) m3Tube(B, trunkPts(j), f => (17 - 5.5 * f) * tip(f, 0.2, 0.12), full ? 16 : 7, j % 2 ? gold : orange, f => 0.34 * f, 0, { gn: 0.13, cell: 4 });
+  m3Tube(B, [[0, -24, 0], [0, H / 2, 0], [0, H + 50, 0]].flatMap((p, i, a) => i ? Array.from({ length: 24 }, (_, k) => v3.lerp(a[i - 1], p, (k + 1) / 24)) : [p]), f => (30 - 10 * f) * tip(f, 0.1, 0.1), full ? 16 : 10, white, f => 0.34 * f, 0, LIGHT);
   // the six Stones at the roots, as at the very beginning of the map
   const stones = (typeof STONES !== 'undefined' ? STONES : [['', '#3d8bff'], ['', '#ffd23a'], ['', '#ff2d45'], ['', '#a35bff'], ['', '#2fe383'], ['', '#ff8c24']]);
   W.gems = stones.map((st, i) => {
     const a = i * 6.2832 / 6 + 0.26, out = [Math.cos(a), 0, Math.sin(a)], gem = [out[0] * 420, -210, out[2] * 420], sd = [-out[2], 0, out[0]];
     const c = { p0: [out[0] * 50, 20, out[2] * 50], p1: [out[0] * 150 + sd[0] * 60, -30, out[2] * 150 + sd[2] * 60], p2: [out[0] * 300 - sd[0] * 50, -120, out[2] * 300 - sd[2] * 50], p3: gem };
-    m3Tube(B, bezPts(c, 26), f => 22 - 18 * f, 6, v3.lerp(gold, m3Rgb(st[1]), 0.6), f => 0.06 * f, 0);
+    m3Tube(B, bezPts(c, full ? 34 : 26), f => 22 - 18 * f, full ? 12 : 6, v3.lerp(gold, m3Rgb(st[1]), 0.6), f => 0.06 * f, 0, { gn: 0.12 });
     return { p: gem, col: st[1] };
   });
   // the years: a thin ring around the trunk every ten years
   W.rings = [];
   // more roots between the Stones, long and winding
   { const rr = mvRng(hashStr('roots')); for (let i = 0; i < 9; i++){ const a = i * 6.2832 / 9 + 0.6 + rr() * 0.3, out = [Math.cos(a), 0, Math.sin(a)], sd = [-out[2], 0, out[0]], Lr = 420 + rr() * 380, w1 = (rr() - 0.5) * 220, w2 = (rr() - 0.5) * 260;
-    m3Tube(B, bezPts({ p0: [out[0] * 48, 14, out[2] * 48], p1: [out[0] * Lr * 0.3 + sd[0] * w1, -20, out[2] * Lr * 0.3 + sd[2] * w1], p2: [out[0] * Lr * 0.7 + sd[0] * w2, -90, out[2] * Lr * 0.7 + sd[2] * w2], p3: [out[0] * Lr, -150 - rr() * 80, out[2] * Lr] }, 26), f => 17 - 15.5 * f, 6, orange, f => 0.06 * f, 0); } }
+    m3Tube(B, bezPts({ p0: [out[0] * 48, 14, out[2] * 48], p1: [out[0] * Lr * 0.3 + sd[0] * w1, -20, out[2] * Lr * 0.3 + sd[2] * w1], p2: [out[0] * Lr * 0.7 + sd[0] * w2, -90, out[2] * Lr * 0.7 + sd[2] * w2], p3: [out[0] * Lr, -150 - rr() * 80, out[2] * Lr] }, full ? 36 : 26), f => 17 - 15.5 * f, full ? 11 : 6, orange, f => 0.06 * f, 0, { gn: 0.14 });
+    // rootlets branching off, thinner and thinner
+    if (full) for (let k = 0; k < 4; k++){ const b = { p0: [out[0] * 48, 14, out[2] * 48], p1: [out[0] * Lr * 0.3 + sd[0] * w1, -20, out[2] * Lr * 0.3 + sd[2] * w1], p2: [out[0] * Lr * 0.7 + sd[0] * w2, -90, out[2] * Lr * 0.7 + sd[2] * w2], p3: [out[0] * Lr, -190, out[2] * Lr] }, q = 0.3 + k * 0.15, o = bez(b.p0, b.p1, b.p2, b.p3, q), z = k % 2 ? 1 : -1, l = 130 + 60 * Math.sin(i * 3.1 + k * 1.9);
+      m3Tube(B, bezPts({ p0: o, p1: [o[0] + (out[0] + sd[0] * z * 0.5) * l * 0.35, o[1] - 12, o[2] + (out[2] + sd[2] * z * 0.5) * l * 0.35], p2: [o[0] + (out[0] + sd[0] * z) * l * 0.6, o[1] - 50, o[2] + (out[2] + sd[2] * z) * l * 0.6], p3: [o[0] + (out[0] * 0.8 + sd[0] * z * 1.3) * l, o[1] - 80 - l * 0.4, o[2] + (out[2] * 0.8 + sd[2] * z * 1.3) * l] }, 14), f => (17 - 15.5 * q) * 0.5 * (1 - 0.92 * f), 7, orange, f => 0.06 * (q + (1 - q) * f), 0, { gn: 0.1 }); } } }
+  const clear = (q, k) => { for (const o of L.sys){ const dx = q[0] - o.p[0], dy = q[1] - o.p[1], dz = q[2] - o.p[2], R = o.R3 * k + 14; if (dx * dx + dy * dy + dz * dz < R * R) return false; } return true; }; W.clear = clear;
   // limbs and twigs
   for (const f of L.fams){
     const c = { p0: f.p0, p1: f.p1, p2: f.p2, p3: f.fork }, g0 = 0.34 * f.p0[1] / H, cf = m3Rgb(f.col), rr = 9 + Math.sqrt(f.n) * 0.9;
-    f.g0 = g0; f.dist = m3Tube(B, bezPts(c, 30), t => rr * (1 - 0.6 * t), 7, v3.lerp([0.05, 0.2, 0.26], cf, 0.22), t => g0 + 0.2 * t, 0);
+    f.g0 = g0; f.dist = m3Tube(B, bezPts(c, full ? 44 : 30), t => rr * (1 - 0.6 * t) * tip(t, 0.26, 0.04), full ? 13 : 7, v3.lerp([0.05, 0.2, 0.26], cf, 0.22), t => g0 + 0.2 * t, 0, { gn: 0.12 });
   }
   for (const o of L.sys){
     if (!o.twig) continue;
     const f = o.f, tw = o.twig, gA = f.g0 + 0.2 * tw.ka, cs = m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), rr = o.fixed ? 13 : 1.4 + Math.sqrt(o.s.n) * 0.42;
     o.g = Math.min(0.98, gA + 0.32);
-    m3Tube(B, bezPts(tw, 26), t => rr * (1 - 0.35 * t), 6, v3.lerp([0.06, 0.24, 0.3], cs, o.fixed ? 0.7 : 0.38), t => gA + (o.g - gA) * t, f.dist * tw.ka);
+    m3Tube(B, bezPts(tw, full ? 34 : 26), t => rr * (1 - 0.35 * t) * (full ? 1 + 0.5 * Math.exp(-t * 14) : 1), full ? (o.fixed ? 14 : 8) : 6, v3.lerp([0.06, 0.24, 0.3], cs, o.fixed ? 0.7 : 0.38), t => gA + (o.g - gA) * t, f.dist * tw.ka, { gn: o.fixed ? 0.12 : 0.16, cell: o.fixed ? 3.6 : 2 });
     // sprigs: small side branches inside the crown, each ending in a tuft of blossoms
-    const sr2 = mvRng(hashStr('sprig|' + o.s.key)); o.tips = [];
-    for (let k = 0; k < 4; k++){
+    const sr2 = mvRng(hashStr('sprig|' + o.s.key)), dk = [0.05, 0.2, 0.26]; o.tips = []; o.sprigs = [];
+    for (let k = 0, nk = full ? 7 : 4; k < nk; k++){
       const a0 = bez(tw.p0, tw.p1, tw.p2, tw.p3, 0.3 + sr2() * 0.62), dir = v3.norm([sr2() - 0.5, sr2() * 0.9 - 0.15, sr2() - 0.5]), len = 70 + sr2() * 130, bend = [(sr2() - 0.5) * 50, 20 + sr2() * 30, (sr2() - 0.5) * 50];
-      const tip = v3.add(a0, v3.mul(dir, len));
-      m3Tube(B, bezPts({ p0: a0, p1: v3.add(a0, v3.mul(dir, len * 0.35)), p2: v3.add(v3.add(a0, v3.mul(dir, len * 0.7)), bend), p3: tip }, 9), t => (0.7 + rr * 0.3) * (1 - 0.8 * t), 4, [0.05, 0.2, 0.26], () => o.g, f.dist);
-      o.tips.push(tip);
+      const tp = v3.add(a0, v3.mul(dir, len)), c = { p0: a0, p1: v3.add(a0, v3.mul(dir, len * 0.35)), p2: v3.add(v3.add(a0, v3.mul(dir, len * 0.7)), bend), p3: tp }, r1 = 0.7 + rr * 0.3;
+      if (full && !(clear(tp, 1.15) && clear(bez(c.p0, c.p1, c.p2, c.p3, 0.6), 1.15))) continue;
+      const fd = f.dist; late.push(() => m3Tube(B, bezPts(c, 9), t => r1 * (1 - 0.8 * t), full ? 5 : 4, dk, () => o.g, fd));
+      o.tips.push(tp); o.sprigs.push(c);
+      // and from each sprig two thinner ones
+      if (full) for (let h = 0; h < 2; h++){ const q = 0.35 + 0.3 * h + sr2() * 0.12, b0 = bez(c.p0, c.p1, c.p2, c.p3, q), d2 = v3.norm(v3.add(dir, [(sr2() - 0.5) * 2.2, (sr2() - 0.3) * 1.4, (sr2() - 0.5) * 2.2])), l2 = len * (0.3 + sr2() * 0.28), c2 = { p0: b0, p1: v3.add(b0, v3.mul(d2, l2 * 0.4)), p2: v3.add(b0, v3.add(v3.mul(d2, l2 * 0.75), [0, 8, 0])), p3: v3.add(b0, v3.mul(d2, l2)) };
+        late.push(() => m3Tube(B, bezPts(c2, 5), t => r1 * 0.55 * (1 - 0.75 * t), 3, dk, () => o.g, fd)); o.sprigs.push(c2); }
     }
   }
   W.extra = []; W.marks = [];
   { const xr = mvRng(hashStr('theme'));
     // pruned branches: timelines cut away, dark stumps with an ember still glowing at the cut
     L.fams.forEach((f, i) => { if (i % 2) return; const a0 = bez(f.p0, f.p1, f.p2, f.fork, 0.35 + xr() * 0.3), out = [Math.cos(f.am + 0.9), -0.25 - xr() * 0.3, Math.sin(f.am + 0.9)], len = 150 + xr() * 120, tip = v3.add(a0, v3.mul(out, len));
-      m3Tube(B, bezPts({ p0: a0, p1: v3.add(a0, v3.mul(out, len * 0.3)), p2: v3.add(a0, v3.add(v3.mul(out, len * 0.7), [0, 20, 0])), p3: tip }, 10), t => 6.5 - 2.5 * t, 6, [0.07, 0.075, 0.09], () => f.g0 + 0.2, 1e6);
+      m3Tube(B, bezPts({ p0: a0, p1: v3.add(a0, v3.mul(out, len * 0.3)), p2: v3.add(a0, v3.add(v3.mul(out, len * 0.7), [0, 20, 0])), p3: tip }, 10), t => 6.5 - 2.5 * t, full ? 10 : 6, [0.07, 0.075, 0.09], () => f.g0 + 0.2, 900, { gn: 0.12 });
       W.extra.push({ p: tip, s: 46, c: [1, 0.32, 0.12], a: 0.75, f: 2.3 + i }); });
     // the TVA: an amber spindle outside time, tied to the trunk by threads of light
-    const tv = [1750, 520, -900], amber = [1, 0.62, 0.22], ring = (r, y, w) => m3Tube(B, Array.from({ length: 41 }, (_, k) => [tv[0] + Math.cos(k / 40 * 6.2832) * r, tv[1] + y, tv[2] + Math.sin(k / 40 * 6.2832) * r]), () => w, 5, amber, () => 0.9, 0);
+    const tv = [1750, 520, -900], amber = [1, 0.62, 0.22], ring = (r, y, w) => m3Tube(B, Array.from({ length: 41 }, (_, k) => [tv[0] + Math.cos(k / 40 * 6.2832) * r, tv[1] + y, tv[2] + Math.sin(k / 40 * 6.2832) * r]), () => w, 5, amber, () => 0.9, 0, LIGHT);
     ring(150, 0, 5); ring(105, 46, 4); ring(105, -46, 4); ring(55, 96, 3); ring(55, -96, 3);
-    m3Tube(B, [[tv[0], tv[1] - 170, tv[2]], [tv[0], tv[1], tv[2]], [tv[0], tv[1] + 170, tv[2]]], t => 9 - 14 * Math.abs(t - 0.5), 6, amber, () => 0.9, 0);
-    for (let k = 0; k < 3; k++){ const y = 120 + k * 190; m3Tube(B, bezPts({ p0: [20, y, -10], p1: [600, y + 260 - k * 60, -200], p2: [1200, 380 + k * 80, -760], p3: [tv[0] - 140, tv[1] + (k - 1) * 40, tv[2] + 60] }, 34), () => 1.5, 4, amber, () => 0.9, k * 300); }
+    m3Tube(B, [[tv[0], tv[1] - 170, tv[2]], [tv[0], tv[1], tv[2]], [tv[0], tv[1] + 170, tv[2]]], t => 9 - 14 * Math.abs(t - 0.5), 6, amber, () => 0.9, 0, LIGHT);
+    for (let k = 0; k < 3; k++){ const y = 120 + k * 190; m3Tube(B, bezPts({ p0: [20, y, -10], p1: [600, y + 260 - k * 60, -200], p2: [1200, 380 + k * 80, -760], p3: [tv[0] - 140, tv[1] + (k - 1) * 40, tv[2] + 60] }, 34), () => 1.5, 4, amber, () => 0.9, k * 300, LIGHT); }
     W.extra.push({ p: tv, s: 520, c: amber, a: 0.3, f: 0.6 }); W.marks.push({ p: [tv[0], tv[1] + 200, tv[2]], name: 'TVA', col: '#ffb060' });
     // the Void under the roots, and the cloud that prowls it
     W.alioth = Array.from({ length: 6 }, (_, k) => ({ k, r: 60 + xr() * 190, s: 420 + xr() * 420, ph: xr() * 6.28 }));
     W.marks.push({ p: [0, -470, 0], name: 'IL VUOTO', col: '#b98cff' });
   }
+  W.nTrunk = B.idx.length; for (const f of late) f();
   const tg = new T.BufferGeometry();
   tg.setAttribute('position', new T.Float32BufferAttribute(B.pos, 3)); tg.setAttribute('normal', new T.Float32BufferAttribute(B.nrm, 3));
   tg.setAttribute('aCol', new T.Float32BufferAttribute(B.col, 3)); tg.setAttribute('aGrow', new T.Float32BufferAttribute(B.grow, 1)); tg.setAttribute('aDist', new T.Float32BufferAttribute(B.dist, 1));
+  { const bk = new Float32Array(B.bk), q = new T.InterleavedBuffer(bk, 5); tg.setAttribute('aBk', new T.InterleavedBufferAttribute(q, 4, 0)); tg.setAttribute('aCe', new T.InterleavedBufferAttribute(q, 1, 4)); }
   tg.setIndex(B.idx);
-  const tree = add(new T.Mesh(tg, mat({ uniforms: common, vertexShader: `${M3_SW}${M3_FOG}
-    attribute vec3 aCol; attribute float aGrow; attribute float aDist; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog;
-    void main(){ vec3 p = position + sway(position); vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; vCol = aCol; vGrow = aGrow; vDist = aDist;
+  const tree = add(new T.Mesh(tg, mat({ uniforms: common, defines: full ? { BARK: 1 } : {}, extensions: { derivatives: true }, vertexShader: `${M3_SW}${M3_FOG}
+    attribute vec3 aCol; attribute float aGrow; attribute float aDist; attribute vec4 aBk; attribute float aCe; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog; varying vec4 vBk; varying float vCe;
+    void main(){ vec3 p = position + sway(position); vec4 mv = modelViewMatrix * vec4(p, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; vP = p; vCol = aCol; vGrow = aGrow; vDist = aDist; vBk = aBk; vCe = aCe;
       float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `${M3_FOG} uniform float uT; uniform float uGrow; uniform float uDead; uniform float uBeat; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog;
-    void main(){ if (vGrow > uGrow) discard; vec3 n = normalize(vN), v = normalize(vV); float rim = pow(1.0 - abs(dot(n, v)), 2.0);
+    fragmentShader: `${M3_FOG}${M3_NOISE} uniform float uT; uniform float uGrow; uniform float uDead; uniform float uBeat; uniform float uBl; varying vec3 vN; varying vec3 vV; varying vec3 vP; varying vec3 vCol; varying float vGrow; varying float vDist; varying float vFog; varying vec4 vBk; varying float vCe;
+    // the height of the bark: long plates split by winding cracks, with finer grain on them (it closes around the branch: k cells)
+    vec2 bark(vec2 p, float k, float fw){ float w = vnp(p * vec2(1.0, 0.8) + 11.0, k); vec2 q = p + vec2((w - 0.5) * 1.1, 0.0);
+      float a = abs(vnp(vec2(q.x, q.y * 0.42), k) * 2.0 - 1.0), b = abs(vnp(vec2(q.x * 2.0, q.y * 1.5) + 5.0, k * 2.0) * 2.0 - 1.0), d = vnp(vec2(q.x * 3.0, q.y * 2.2) + 9.0, k * 3.0);
+      float plate = smoothstep(0.03, 0.36 + fw * 1.6, a), cut = mix(smoothstep(0.0, 0.22, b), 0.75, smoothstep(0.07, 0.2, fw)); d = mix(d, 0.5, smoothstep(0.05, 0.15, fw)); return vec2(plate * (0.46 + 0.24 * cut + 0.36 * d), 1.0 - smoothstep(0.0, 0.14 + fw * 0.8, a)); }
+    void main(){ if (vGrow > uGrow) discard; vec3 n = normalize(vN), v = normalize(vV); float wood = vBk.w;
       float sap = pow(max(0.0, sin(vDist * 0.016 - uT * 1.6)), 28.0);
       float front = (1.0 - smoothstep(0.0, 0.025, uGrow - vGrow)) * step(uGrow, 0.995);
-      vec3 c = vCol * (0.26 + 0.95 * rim) + vCol * sap * 0.85 + vec3(1.0, 0.95, 0.85) * front * 1.6;
       float dd = uDead * 1.14 - 0.07, dead = smoothstep(vGrow - 0.06, vGrow + 0.06, dd), edge = dead * (1.0 - dead) * 4.0;
-      c += (vCol * 0.9 + vec3(0.1, 0.55, 0.28)) * exp(-pow((vGrow - uBeat) * 13.0, 2.0)) * (1.0 - dead) * 0.9;
-      c = mix(c, vec3(0.2, 0.175, 0.165) * (0.4 + 1.25 * rim), dead) + vec3(1.0, 0.38, 0.1) * edge * (0.75 + 0.25 * sin(vDist * 0.09 + uT * 5.0));
-      c += vec3(0.9, 0.2, 0.05) * dead * pow(max(0.0, sin(vDist * 0.023 + uT * 0.5)), 60.0) * 0.5;
-      gl_FragColor = vec4(mix(c, uFogC, vFog * 0.8), 1.0); }` })));
+      vec3 beat = (vCol * 0.9 + vec3(0.1, 0.55, 0.28)) * exp(-pow((vGrow - uBeat) * 13.0, 2.0)) * (1.0 - dead) * 0.9;
+      vec3 c, em;
+    #ifdef BARK
+      if (wood > 0.5){
+        vec2 fw2 = fwidth(vBk.xy); float fw = max(fw2.x, fw2.y), det = 1.0 - smoothstep(0.16, 0.6, fw); vec2 h = vec2(0.62, 0.3);
+        if (det > 0.01 && uBl < 0.5){
+          float kc = floor(vBk.z + 0.5); vec2 u0 = vBk.xy, ux = dFdx(u0), uy = dFdy(u0); h = bark(u0, kc, fw); vec2 sl = vec2(bark(u0 + ux, kc, fw).x, bark(u0 + uy, kc, fw).x) - h.x; h = mix(vec2(0.62, 0.3), h, det);
+          float gr = vnp(u0 * vec2(5.0, 14.0), kc * 5.0) - 0.5; h.x = clamp(h.x + gr * 0.16 * det * (1.0 - smoothstep(0.02, 0.07, fw)), 0.0, 1.0);
+          // the relief bends the light: the slope of the height on screen, brought back on the surface
+          vec3 px = dFdx(-vV), py = dFdy(-vV), r1 = cross(py, n), r2 = cross(n, px); float dt = dot(px, r1), hh = vCe * 0.42 * det;
+          n = normalize(abs(dt) * n - sign(dt) * (sl.x * r1 + sl.y * r2) * hh);
+        }
+        float rim = pow(1.0 - abs(dot(n, v)), 3.0);
+        vec3 nw = normalize((vec4(n, 0.0) * viewMatrix).xyz), sn = normalize((vec4(normalize(vN), 0.0) * viewMatrix).xyz);
+        float rho = length(vP.xz); vec3 out2 = vec3(vP.x, 0.0, vP.z) / max(rho, 1.0);
+        // light: the crown glows blue above, the Void and the roots send green up, the moon of the Nexus from one side, the heart of the crown near the boughs
+        vec3 hemi = mix(vec3(0.05, 0.2, 0.17), vec3(0.3, 0.38, 0.62), nw.y * 0.5 + 0.5);
+        float moon = max(dot(nw, normalize(vec3(0.62, 0.55, 0.56))), 0.0), back = max(dot(nw, normalize(vec3(-0.7, 0.2, -0.6))), 0.0);
+        vec3 tl = vec3(0.0, 1150.0, 0.0) - vP; float ld = length(tl); float heart = max(dot(nw, tl / ld) * 0.75 + 0.25, 0.0) / (1.0 + ld * ld / 360000.0);
+        vec3 light = hemi + vec3(0.95, 1.0, 1.1) * moon * 0.85 + vec3(0.45, 0.3, 0.75) * back * 0.4 + vec3(0.65, 1.0, 0.85) * heart * 0.6;
+        // between the strands of the trunk it is dark, lit only by the white sap behind them
+        float inn = (1.0 - smoothstep(-0.7, 0.1, dot(sn, out2))) * (1.0 - smoothstep(60.0, 130.0, rho)) * step(-40.0, vP.y) * (1.0 - smoothstep(600.0, 700.0, vP.y));
+        vec3 alb = mix(mix(vec3(0.17, 0.125, 0.1), vec3(0.34, 0.27, 0.22), h.x), vCol * (0.4 + 0.7 * h.x), 0.42);
+        float moss = smoothstep(0.35, 0.95, sn.y + (h.x - 0.5) * 0.5) * smoothstep(0.35, 0.7, vnp(vBk.xy * vec2(1.0, 0.8) + 7.0, floor(vBk.z + 0.5))) * 0.65; alb = mix(alb, vec3(0.07, 0.42, 0.3) * (0.6 + 0.6 * h.x), moss);
+        float ao = mix(0.22, 1.0, smoothstep(0.0, 0.7, h.x)) * (1.0 - 0.55 * inn);
+        c = alb * light * ao * 1.15 + vCol * rim * 0.42;
+        // the sap runs in the cracks: a breath of light everywhere, strong where the pulse goes by
+        float cr = mix(0.2, h.y, det), soft = 0.3 + 0.7 * h.x;
+        em = vCol * cr * (0.46 + 0.2 * sin(uT * 0.7 + vDist * 0.01)) + (vCol * 1.5 + 0.1) * sap * (cr * 1.5 + 0.16) + vec3(0.72, 1.0, 0.5) * inn * 0.3;
+        c += em; em += beat * 0.6; c += beat * soft;
+        vec3 dc = vec3(0.3, 0.265, 0.25) * (0.25 + 0.75 * h.x) * (hemi * 0.8 + vec3(0.75, 0.62, 0.55) * moon + 0.08) * ao + vec3(0.2, 0.175, 0.165) * rim * 0.7;
+        vec3 ember = vec3(1.0, 0.3, 0.07) * (pow(max(0.0, sin(vDist * 0.023 + uT * 0.5)), 24.0) * cr * 1.5 + cr * 0.05);
+        c = mix(c, dc + ember, dead); em = mix(em, ember, dead);
+      } else
+    #endif
+      { float rim = pow(1.0 - abs(dot(n, v)), 2.0);
+        c = vCol * (0.26 + 0.95 * rim) + vCol * sap * 0.85 + beat; em = vCol * 0.2 + vCol * sap * 0.4 + beat * 0.6;
+      #ifdef BARK
+        c = vCol * (0.6 + 0.35 * rim) * (0.86 + 0.14 * sin(vDist * 0.05 - uT * 1.1)) + vCol * sap * 0.6 + beat;
+      #endif
+       
+        c = mix(c, vec3(0.2, 0.175, 0.165) * (0.4 + 1.25 * rim), dead); em *= 1.0 - dead;
+        c += vec3(0.9, 0.2, 0.05) * dead * pow(max(0.0, sin(vDist * 0.023 + uT * 0.5)), 60.0) * 0.5; }
+      vec3 hot = vec3(1.0, 0.95, 0.85) * front * 1.6 + vec3(1.0, 0.38, 0.1) * edge * (0.75 + 0.25 * sin(vDist * 0.09 + uT * 5.0));
+      if (uBl > 0.5){ gl_FragColor = vec4((em + hot) * (1.0 - vFog * 0.8), 1.0); return; }
+      gl_FragColor = vec4(mix(c + hot, uFogC, vFog * 0.8), 1.0); }` })));
+  tree.layers.enable(1); W.tree = tree;
   tree.frustumCulled = false;
   /* stars: instanced spheres + camera-facing glows */
   const nS = L.sys.length;
   const sg = new T.IcosahedronGeometry(1, 2);
   const stars = add(new T.InstancedMesh(sg, mat({ uniforms: common, vertexShader: `${M3_FOG} attribute vec3 aCol; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vFog;
     void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vCol = aCol; float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `${M3_FOG} varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vFog;
-    void main(){ float d = abs(dot(normalize(vN), normalize(vV))); vec3 c = mix(vCol * 1.2, vec3(1.0, 0.99, 0.95), pow(d, 1.6)); gl_FragColor = vec4(mix(c, uFogC, vFog * 0.5), 1.0); }` }), nS));
+    fragmentShader: `${M3_FOG} uniform float uBl; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vFog;
+    void main(){ if (uBl > 0.5){ gl_FragColor = vec4((vCol * 0.9 + 0.2) * (1.0 - vFog * 0.5), 1.0); return; } float d = abs(dot(normalize(vN), normalize(vV))); vec3 c = mix(vCol * 1.2, vec3(1.0, 0.99, 0.95), pow(d, 1.6)); gl_FragColor = vec4(mix(c, uFogC, vFog * 0.5), 1.0); }` }), nS));
   stars.geometry.setAttribute('aCol', new T.InstancedBufferAttribute(new Float32Array(L.sys.flatMap(o => m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'))), 3));
-  stars.frustumCulled = false; W.stars = stars;
+  stars.frustumCulled = false; stars.layers.enable(1); W.stars = stars;
   const bb = (n, frag, blend = T.AdditiveBlending) => {
     const q = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'));
     g.setAttribute('aC', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aS', new T.InstancedBufferAttribute(new Float32Array(n), 1));
-    g.setAttribute('aCol', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aA', new T.InstancedBufferAttribute(new Float32Array(n), 1)); g.instanceCount = n;
-    const m = add(new T.Mesh(g, mat({ uniforms: common, transparent: true, depthWrite: false, blending: blend, vertexShader: `${M3_FOG} attribute vec3 aC; attribute float aS; attribute vec3 aCol; attribute float aA; varying vec2 vUv; varying vec3 vCol; varying float vA;
-      void main(){ vec4 mv = viewMatrix * vec4(aC, 1.0); mv.xy += position.xy * aS; vUv = uv; vCol = aCol; float fd = length(mv.xyz); vA = aA * (1.0 - (1.0 - exp(-fd * fd * uFog)) * 0.7); gl_Position = projectionMatrix * mv; }`, fragmentShader: frag })));
+    g.setAttribute('aCol', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aA', new T.InstancedBufferAttribute(new Float32Array(n), 1)); g.setAttribute('aZ', new T.InstancedBufferAttribute(new Float32Array(n), 1)); g.instanceCount = n;
+    const m = add(new T.Mesh(g, mat({ uniforms: common, transparent: true, depthWrite: false, blending: blend, vertexShader: `${M3_FOG} attribute vec3 aC; attribute float aS; attribute vec3 aCol; attribute float aA; attribute float aZ; varying vec2 vUv; varying vec3 vCol; varying float vA;
+      void main(){ vec4 mv = viewMatrix * vec4(aC, 1.0); mv.xy += position.xy * aS; vUv = uv; vCol = aCol; float fd = length(mv.xyz); vA = aA * smoothstep(0.05, 0.8, -mv.z / aS) * (1.0 - (1.0 - exp(-fd * fd * uFog)) * 0.7); gl_Position = projectionMatrix * mv; if (aZ > 0.0 && mv.z < -aZ - 70.0){ vec4 q = projectionMatrix * (mv + vec4(0.0, 0.0, aZ, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; } }`, fragmentShader: frag })));
     m.frustumCulled = false; return m;
   };
-  const NBL = COARSE ? [100, 60, 40, 40][M3.lite] : 260;
-  W.glows = bb(nS + 16 + 14 + NBL + 24, `varying vec2 vUv; varying vec3 vCol; varying float vA; void main(){ float r = length(vUv - 0.5) * 2.0; float g = exp(-r * r * 5.0) * 0.85 + exp(-r * 18.0) * 0.6; gl_FragColor = vec4(vCol * g * vA, 1.0); }`);
+  const NBL = COARSE ? [100, 100, 60, 40][M3.lite] : 260;
+  W.glows = bb(nS + 16 + 14 + NBL + 24, `${M3_GRAIN} varying vec2 vUv; varying vec3 vCol; varying float vA; void main(){ float r = length(vUv - 0.5) * 2.0; float g = exp(-r * r * 5.0) * 0.85 + exp(-r * 18.0) * 0.6; gl_FragColor = vec4(vCol * g * vA + m3g(vA + vCol.r), 1.0); }`);
+  if (full) W.glows.geometry.attributes.aZ.array.fill(130, 0, nS);
   // the crown in bloom: a cloud of blue light with clusters of pink, tufts on every sprig and blossoms drifting all through it
   { const br = mvRng(hashStr('bloom2')), BLUE = [[0.16, 0.34, 1], [0.12, 0.5, 0.95], [0.3, 0.3, 0.95], [0.1, 0.62, 0.85]], PINK = [[1, 0.36, 0.78], [0.95, 0.5, 0.95], [1, 0.55, 0.7]];
     const inDome = () => { const a = br() * 6.2832, rr = 0.15 + 0.9 * Math.sqrt(br()), cz = br() * 1.25 - 0.3, hz = Math.sqrt(Math.max(0, 1 - Math.min(1, cz * cz))); return [Math.cos(a) * L.RX * rr * hz, L.CY + L.RY * rr * cz, Math.sin(a) * L.RX * rr * hz]; };
@@ -264,13 +331,14 @@ function m3Build(){
     for (const o of L.sys){ if (!o.twig) continue;
       const n = 14 + Math.round(Math.sqrt(o.s.n) * 5); for (let k = 0; k < n; k++) leaf(bez(o.twig.p0, o.twig.p1, o.twig.p2, o.twig.p3, 0.3 + br() * 0.7), 22 + br() * 60, o.g, 1);
       for (const tip of o.tips || []) for (let k = 0; k < (COARSE ? 16 : 28); k++) leaf(tip, 70, o.g, 1.25); }
-    for (let k = 0, n = COARSE ? [3000, 1500, 800, 800][M3.lite] : 8000; k < n; k++) leaf(inDome(), 40, 0.78, 1);
+    for (let k = 0, n = COARSE ? [3000, 3000, 1500, 800][M3.lite] : 8000; k < n; k++) leaf(inDome(), 40, 0.78, 1);
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(LP, 3)); lg.setAttribute('aCol', new T.Float32BufferAttribute(LC, 3)); lg.setAttribute('aA', new T.Float32BufferAttribute(LA, 3));
     const leaves = add(new T.Points(lg, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uDead; attribute vec3 aCol; attribute vec3 aA; varying vec3 vCol; varying float vA;
-        void main(){ float dd = smoothstep(aA.z - 0.14, aA.z + 0.22, uDead * 1.3 - 0.1 - fract(aA.y * 3.7) * 0.08); vec3 p = position + sway(position) + vec3(sin(aA.y * 9.0 + dd * 5.0) * 130.0, -dd * (500.0 + 900.0 * fract(aA.y * 1.9)), cos(aA.y * 7.0 + dd * 4.0) * 130.0) * dd + 6.0 * vec3(sin(uT * 0.4 + aA.y * 3.0), cos(uT * 0.33 + aA.y * 5.0), sin(uT * 0.27 + aA.y * 7.0)); vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = (0.55 + 0.45 * sin(uT * (0.5 + fract(aA.y) * 1.2) + aA.y * 5.0)) * smoothstep(aA.z - 0.1, aA.z + 0.05, uGrow) * exp(-fd * fd * uFog) * (1.0 - smoothstep(0.55, 1.0, dd)); vCol = mix(aCol, vec3(0.5, 1.0, 0.62), dd * 0.8); gl_PointSize = clamp(aA.x * 640.0 / -mv.z, 1.2, 14.0); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vCol; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float g = exp(-r * r * 3.0); gl_FragColor = vec4((vCol + 0.15) * g * vA, 1.0); }` })));
-    leaves.frustumCulled = false; }
+      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uDead; uniform float uPx; attribute vec3 aCol; attribute vec3 aA; varying vec3 vCol; varying float vA;
+        void main(){ float dd = smoothstep(aA.z - 0.14, aA.z + 0.22, uDead * 1.3 - 0.1 - fract(aA.y * 3.7) * 0.08); vec3 p = position + sway(position) + vec3(sin(aA.y * 9.0 + dd * 5.0) * 130.0, -dd * (500.0 + 900.0 * fract(aA.y * 1.9)), cos(aA.y * 7.0 + dd * 4.0) * 130.0) * dd + 6.0 * vec3(sin(uT * 0.4 + aA.y * 3.0), cos(uT * 0.33 + aA.y * 5.0), sin(uT * 0.27 + aA.y * 7.0)); vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = (0.55 + 0.45 * sin(uT * (0.5 + fract(aA.y) * 1.2) + aA.y * 5.0)) * smoothstep(aA.z - 0.1, aA.z + 0.05, uGrow) * exp(-fd * fd * uFog) * (1.0 - smoothstep(0.55, 1.0, dd)); vCol = mix(aCol, vec3(0.5, 1.0, 0.62), dd * 0.8); gl_PointSize = clamp(aA.x * 640.0 / -mv.z, 1.2, 14.0) * uPx; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uBl; varying vec3 vCol; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float g = exp(-r * r * 3.0); gl_FragColor = vec4((vCol + 0.15) * g * vA * (1.0 - 0.75 * uBl), 1.0); }` })));
+    leaves.frustumCulled = false; leaves.layers.enable(1);
+    if (full) m3Foliage(W, L, { T, mat, add, common, nearPink, PINK }); }
   /* planets, moons and rings */
   const PL = [], MO = [], RI = [];
   for (const o of L.sys){
@@ -291,12 +359,12 @@ function m3Build(){
     varying vec3 vN; varying vec3 vW; varying vec3 vV; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2; varying float vBand; varying vec3 vL; varying vec3 vStar; varying float vFog;
     void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); vec4 mv = viewMatrix * w; vV = cameraPosition - w.xyz;
       vC0 = aC0; vC1 = aC1; vC2 = aC2; vBand = aBand; vL = position; vStar = aStar; float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `${M3_FOG} varying vec3 vN; varying vec3 vW; varying vec3 vV; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2; varying float vBand; varying vec3 vL; varying vec3 vStar; varying float vFog;
+    fragmentShader: `${M3_FOG} uniform float uBl; varying vec3 vN; varying vec3 vW; varying vec3 vV; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2; varying float vBand; varying vec3 vL; varying vec3 vStar; varying float vFog;
     void main(){ vec3 n = normalize(vN), L = normalize(vStar - vW), v = normalize(vV); float d = dot(n, L);
       vec3 base = mix(vC1, vC0, smoothstep(-0.35, 0.55, d)); base = mix(base, vC2, pow(max(d, 0.0), 5.0) * 0.55);
       if (vBand > 0.5) base *= 1.0 - 0.2 * smoothstep(0.35, 0.5, abs(fract(vL.y * vBand * 0.9 + 0.25) - 0.5) * 2.0);
       float lit = smoothstep(-0.3, 0.85, d); vec3 c = base * (0.3 + 0.9 * lit) + vC2 * pow(1.0 - max(dot(n, v), 0.0), 2.5) * 0.45;
-      gl_FragColor = vec4(mix(c, uFogC, vFog * 0.75), 1.0); }` });
+      gl_FragColor = vec4(mix(c, uFogC, vFog * 0.75) * (1.0 - uBl), 1.0); }` });
   const planets = add(new T.InstancedMesh(sph, planetMat, Math.max(1, PL.length)));
   const inst = (mesh, name, n, fn) => { const a = new Float32Array(n * 3); fn(a); mesh.geometry.setAttribute(name, new T.InstancedBufferAttribute(a, 3)); };
   inst(planets, 'aC0', PL.length, a => PL.forEach((p, i) => a.set(m3Rgb(p.P.col[0]), i * 3)));
@@ -304,7 +372,7 @@ function m3Build(){
   inst(planets, 'aC2', PL.length, a => PL.forEach((p, i) => a.set(m3Rgb(p.P.col[2]), i * 3)));
   planets.geometry.setAttribute('aBand', new T.InstancedBufferAttribute(new Float32Array(PL.map(p => p.P.bands || 0)), 1));
   planets.geometry.setAttribute('aStar', new T.InstancedBufferAttribute(new Float32Array(PL.length * 3), 3));
-  planets.frustumCulled = false; W.planets = planets;
+  planets.frustumCulled = false; planets.layers.enable(1); W.planets = planets;
   const moonsG = new T.SphereGeometry(1, 12, 8);
   const moons = add(new T.InstancedMesh(moonsG, planetMat, Math.max(1, MO.length)));
   inst(moons, 'aC0', MO.length, a => MO.forEach((q, i) => a.set([0.81, 0.78, 0.75], i * 3)));
@@ -345,10 +413,10 @@ function m3Build(){
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(BA.c, 3)); g.setAttribute('aE1', new T.Float32BufferAttribute(BA.e1, 3)); g.setAttribute('aE2', new T.Float32BufferAttribute(BA.e2, 3));
     g.setAttribute('aP', new T.Float32BufferAttribute(BA.p, 4)); g.setAttribute('aG', new T.Float32BufferAttribute(BA.g, 1));
     const belts = add(new T.Points(g, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aE1; attribute vec3 aE2; attribute vec4 aP; attribute float aG; varying float vA;
+      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uPx; attribute vec3 aE1; attribute vec3 aE2; attribute vec4 aP; attribute float aG; varying float vA;
         void main(){ vec3 c = position + sway(position); float a = aP.x + uT * 0.035; vec3 nrm = cross(aE1, aE2); vec3 p = c + (cos(a) * aE1 + sin(a) * aE2) * aP.y + nrm * aP.z;
           vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); float k = smoothstep(aG + 0.04, aG + 0.14, uGrow); vA = 0.55 * aP.w * k * exp(-fd * fd * uFog * 1.3);
-          gl_PointSize = clamp(260.0 / -mv.z, 1.0, 3.5); gl_Position = projectionMatrix * mv; }`,
+          gl_PointSize = clamp(260.0 / -mv.z, 1.0, 3.5) * uPx; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(vec3(0.84, 0.78, 0.72) * vA, 1.0); }` })));
     belts.frustumCulled = false;
   }
@@ -361,12 +429,12 @@ function m3Build(){
   const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.Float32BufferAttribute(MT.a, 3)); mg.setAttribute('aB', new T.Float32BufferAttribute(MT.b, 3)); mg.setAttribute('aCc', new T.Float32BufferAttribute(MT.c, 3)); mg.setAttribute('aD', new T.Float32BufferAttribute(MT.d, 3));
   mg.setAttribute('aS', new T.Float32BufferAttribute(MT.s, 3)); mg.setAttribute('aCol', new T.Float32BufferAttribute(MT.col, 3)); mg.setAttribute('aG', new T.Float32BufferAttribute(MT.g, 1));
   const motes = add(new T.Points(mg, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aB; attribute vec3 aCc; attribute vec3 aD; attribute vec3 aS; attribute vec3 aCol; attribute float aG; uniform float uDead; varying vec3 vCol; varying float vA;
+    vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; attribute vec3 aB; attribute vec3 aCc; attribute vec3 aD; attribute vec3 aS; attribute vec3 aCol; attribute float aG; uniform float uDead; uniform float uPx; varying vec3 vCol; varying float vA;
       void main(){ float t = fract(uT * aS.x + aS.y), u = 1.0 - t; vec3 p = position * u * u * u + aB * 3.0 * u * u * t + aCc * 3.0 * u * t * t + aD * t * t * t; p += sway(p);
         vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = sin(3.1416 * t) * smoothstep(aG, aG + 0.08, uGrow) * exp(-fd * fd * uFog) * (1.0 - smoothstep(aG * 0.6, aG * 0.6 + 0.15, uDead)); vCol = aCol;
-        gl_PointSize = clamp(aS.z * 420.0 / -mv.z, 1.0, 9.0); gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = clamp(aS.z * 420.0 / -mv.z, 1.0, 9.0) * uPx; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec3 vCol; varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float g = exp(-r * r * 3.5); gl_FragColor = vec4((vCol + 0.35) * g * vA, 1.0); }` })));
-  motes.frustumCulled = false;
+  motes.frustumCulled = false; motes.layers.enable(1);
   /* bridges of light: curves rebuilt every frame between the moving systems */
   const BR = (S.bridges || []).map(E => ({ a: L.byKey.get(E.a.key), b: L.byKey.get(E.b.key), n: E.n })).filter(E => E.a && E.b);
   const NB = 28, brPos = new Float32Array(Math.max(1, BR.length) * NB * 2 * 3), brU = new Float32Array(Math.max(1, BR.length) * NB * 2 * 3);
@@ -387,25 +455,25 @@ function m3Build(){
   W.cometTail.frustumCulled = false; W.NC = NC; W.cmPos = cmPos; W.cmA = cmA;
   /* the sky: the map's own painted Milky Way around everything, far stars and soft nebulae */
   const skyU = { ...common, uMap: { value: null }, uHas: { value: 0 }, uSky: { value: 1 }, uV0: { value: 0 }, uV1: { value: 1 } };
-  if (SKY.im && SKY.d && !(COARSE && M3.lite)){ const tx = new T.Texture(SKY.im); tx.wrapS = T.RepeatWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true; skyU.uMap.value = tx; skyU.uHas.value = 1; W.skyTex = tx; }
+  if (SKY.im && SKY.d && !(COARSE && M3.lite > 1)){ const tx = new T.Texture(SKY.im); tx.wrapS = T.RepeatWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true; skyU.uMap.value = tx; skyU.uHas.value = 1; W.skyTex = tx; }
   const sky = add(new T.Mesh(new T.SphereGeometry(9000, 64, 32), mat({ uniforms: skyU, side: T.BackSide, depthWrite: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D uMap; uniform float uHas; uniform float uSky; varying vec2 vUv;
+    fragmentShader: `${M3_GRAIN} uniform sampler2D uMap; uniform float uHas; uniform float uSky; varying vec2 vUv;
       void main(){ float dec = -90.0 + vUv.y * 180.0; float v = (62.5 - dec) / 150.0; vec3 c = vec3(0.01, 0.01, 0.025);
         if (uHas > 0.5 && v > 0.0 && v < 1.0){ vec3 t = texture2D(uMap, vec2(1.0 - vUv.x, 1.0 - v)).rgb; c = max(c, t * 0.85 * smoothstep(0.0, 0.06, v) * smoothstep(1.0, 0.94, v)); }
-        gl_FragColor = vec4(c * uSky, 1.0); }` })));
+        gl_FragColor = vec4(c * uSky + m3g(0.0), 1.0); }` })));
   sky.renderOrder = -10; W.skyU = skyU; W.sky = sky;
   const NSt = 2600, stP = new Float32Array(NSt * 3), stA = new Float32Array(NSt * 2), sr = mvRng(616);
   for (let i = 0; i < NSt; i++){ const u = sr() * 2 - 1, a = sr() * 6.2832, q = Math.sqrt(1 - u * u); stP.set([Math.cos(a) * q * 7000, u * 7000, Math.sin(a) * q * 7000], i * 3); stA[i * 2] = 0.8 + sr() * 1.8; stA[i * 2 + 1] = sr() * 6.28; }
   const stg = new T.BufferGeometry(); stg.setAttribute('position', new T.BufferAttribute(stP, 3)); stg.setAttribute('aA', new T.BufferAttribute(stA, 2));
   const starsF = add(new T.Points(stg, mat({ uniforms: skyU, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `uniform float uT; uniform float uSky; attribute vec2 aA; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = uSky * (0.55 + 0.45 * sin(uT * (0.6 + fract(aA.y) * 1.4) + aA.y * 7.0)); gl_PointSize = aA.x; gl_Position = projectionMatrix * mv; }`,
+    vertexShader: `uniform float uT; uniform float uSky; uniform float uPx; attribute vec2 aA; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = uSky * (0.55 + 0.45 * sin(uT * (0.6 + fract(aA.y) * 1.4) + aA.y * 7.0)); gl_PointSize = aA.x * uPx; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0, 0.98, 0.95) * vA * (1.0 - r), 1.0); }` })));
   starsF.renderOrder = -9; W.starsF = starsF;
   const NEB = ['#1f9e9a', '#2a6fd8', '#23b88f', '#3d8bff', '#1c7f8f', '#5a6fe0', '#2fb8a6', '#7a5bd8'], nr = mvRng(hashStr('nebula3'));
   W.nebs = Array.from({ length: 16 }, (_, i) => { const a = nr() * 6.2832, rr = 1500 + nr() * 2600; return { p: [Math.cos(a) * rr, -500 + nr() * 2400, Math.sin(a) * rr], s: 1800 + nr() * 2600, col: NEB[i % NEB.length], ph: nr() * 6.28 }; });
   for (let i = 0; i < 14; i++){ const a = nr() * 6.2832, rr = 500 + nr() * 1500; W.nebs.push({ p: [Math.cos(a) * rr, -350 + nr() * 500, Math.sin(a) * rr], s: 1300 + nr() * 1500, col: ['#12807a', '#0f6f86', '#1a8f70'][i % 3], ph: nr() * 6.28 }); }
-  W.nebM = bb(W.nebs.length, `varying vec2 vUv; varying vec3 vCol; varying float vA; void main(){ vec2 q = vUv - 0.5; float r = length(q) * 2.0; float n = 0.75 + 0.25 * sin(q.x * 9.0 + q.y * 6.0) * sin(q.y * 11.0 - q.x * 4.0); float g = exp(-r * r * 3.2) * n; gl_FragColor = vec4(vCol * g * vA, 1.0); }`);
+  W.nebM = bb(W.nebs.length, `${M3_GRAIN} varying vec2 vUv; varying vec3 vCol; varying float vA; void main(){ vec2 q = vUv - 0.5; float r = length(q) * 2.0; float n = 0.75 + 0.25 * sin(q.x * 9.0 + q.y * 6.0) * sin(q.y * 11.0 - q.x * 4.0); float g = exp(-r * r * 3.2) * n; gl_FragColor = vec4(vCol * g * vA + m3g(vA + vCol.r), 1.0); }`);
   W.nebM.renderOrder = -8;
   /* the map you came from, as the ground the tree grows out of */
   const plU = { uMap: { value: null }, uA: { value: 0 } };
@@ -420,6 +488,98 @@ function m3Build(){
   for (const f of M3_BUILT) f(W, T);
   return W;
 }
+/* ---- the foliage: the leaves of an ash on every sprig (a stalk with its leaflets, drawn by the shader on a folded card), and
+   flowers where the crown turns pink. They hang on the same wind as the branches, open when the branch arrives and fall when the tree dies ---- */
+function m3Foliage(W, L, k){
+  const { T, mat, add, common, nearPink, PINK } = k, r = mvRng(hashStr('foliage1')), all = [];
+  const GREEN = [[0.05, 0.5, 0.36], [0.06, 0.42, 0.5], [0.1, 0.56, 0.3], [0.08, 0.34, 0.6], [0.04, 0.46, 0.42]], DEN = COARSE ? 0.68 : 1.2;
+  const put = (o, at, tg, big) => {
+    const pk = nearPink(at), fl = pk && r() < 0.5, d = v3.norm(v3.add(v3.mul(tg, 0.75), [(r() - 0.5) * 1.8, (r() - 0.42) * 1.4, (r() - 0.5) * 1.8]));
+    // its frame: the stalk along d, the upper side turned to the sky
+    const x = v3.norm(v3.cross(d, v3.norm([(r() - 0.5) * 1.1, 1, (r() - 0.5) * 1.1]))), z = v3.cross(x, d), m = W.mF || (W.mF = new T.Matrix4()), q = W.qF || (W.qF = new T.Quaternion());
+    m.set(x[0], d[0], z[0], 0, x[1], d[1], z[1], 0, x[2], d[2], z[2], 0, 0, 0, 0, 1); q.setFromRotationMatrix(m);
+    const to = v3.sub(o.p, at), ds = v3.len(to), li = 1.5 / (1 + Math.pow(ds / (o.R3 + 60), 2)), b = fl ? PINK[Math.floor(r() * PINK.length)] : v3.lerp(GREEN[Math.floor(r() * GREEN.length)], pk ? [0.55, 0.16, 0.6] : m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), pk ? 0.5 : 0.14);
+    if (!W.clear(at, 1.2)) return; // never over the planets
+    all.push([fl ? 0 : 1, [...at], [q.x, q.y, q.z, q.w], [b[0], b[1], b[2], fl ? 1 : 0], [o.g, r() * 6.28, (fl ? 12 + r() * 8 : 22 + r() * 17) * big], [to[0] / ds, to[1] / ds, to[2] / ds, li]]);
+  };
+  const along = (o, c, n, a, b, big) => { for (let i = 0; i < n; i++){ const t = a + (b - a) * (i + r() * 0.9) / n, p = bez(c.p0, c.p1, c.p2, c.p3, t), q = bez(c.p0, c.p1, c.p2, c.p3, Math.min(1, t + 0.04)); put(o, p, v3.norm(v3.sub(q, p)), big); } };
+  for (const o of L.sys){ if (!o.twig) continue;
+    along(o, o.twig, Math.round((o.fixed ? 40 : 12) * DEN), 0.28, 0.97, o.fixed ? 1.2 : 0.9);
+    for (const c of o.sprigs || []){ const l = v3.len(v3.sub(c.p3, c.p0)); along(o, c, Math.round((3 + l / 17) * DEN), 0.15, 1, 1); for (let i = 0; i < (COARSE ? 2 : 3); i++) put(o, c.p3, v3.norm(v3.sub(c.p3, c.p2)), 1.15); } }
+  all.sort((a, b) => a[0] - b[0]); const n = all.length, g = new T.InstancedBufferGeometry(); g.instanceCount = n; W.nFlower = all.filter(a => !a[0]).length;
+  g.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0.12, 0, 0, 0, 0.5, 0, 0.12, -0.5, 1, 0.08, 0, 1, -0.06, 0.5, 1, 0.08], 3)); g.setIndex([0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4]);
+  const at = (name, a, k2) => g.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(all.flatMap(q => q[a])), k2)); at('aP', 1, 3); at('aQ', 2, 4); at('aC', 3, 4); at('aG', 4, 3); at('aS', 5, 4);
+  const m = mat({ uniforms: common, side: T.DoubleSide, extensions: { derivatives: true }, vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uDead; uniform vec4 uFo; uniform float uFoK; attribute vec3 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec3 aG; attribute vec4 aS;
+    varying vec2 vU; varying vec4 vC; varying vec3 vN; varying vec3 vV; varying vec4 vS; varying float vD; varying float vF; varying float vK; varying float vNr;
+    vec3 tq(vec3 v){ return v + 2.0 * cross(aQ.xyz, cross(aQ.xyz, v) + aQ.w * v); }
+    void main(){ float f1 = fract(aG.y * 3.7), dd = smoothstep(aG.x - 0.14, aG.x + 0.22, uDead * 1.3 - 0.1 - f1 * 0.08), fa = max(0.0, dd - 0.25) / 0.75;
+      float s = aG.z * smoothstep(aG.x - 0.05, aG.x + 0.07 + f1 * 0.05, uGrow) * (1.0 - smoothstep(0.6, 1.0, dd));
+      vec3 rp = aP + sway(aP), ax = uFo.xyz - cameraPosition; float tt = clamp(dot(rp - cameraPosition, ax) / max(dot(ax, ax), 1.0), 0.0, 1.0), ray = length(rp - cameraPosition - ax * tt);
+      s *= 1.0 - uFoK * (1.0 - smoothstep(uFo.w * (0.35 + 0.85 * tt), uFo.w * (0.6 + 1.1 * tt), ray)); vNr = smoothstep(30.0, 95.0, distance(rp, cameraPosition));
+      float w = (sin(uT * (0.8 + f1) + aG.y * 9.0) * 0.2 + sin(uT * 2.3 + aG.y * 5.0) * 0.06) * uSw + fa * (5.0 + f1 * 6.0), cw = cos(w), sw = sin(w);
+      vec3 l = position, nl = normalize(vec3(-position.x * 0.9, 0.12, 1.0)); l.xz = mat2(cw, sw, -sw, cw) * l.xz; nl.xz = mat2(cw, sw, -sw, cw) * nl.xz;
+      vec3 p = rp + tq(l) * s + fa * vec3(sin(aG.y * 9.0 + fa * 5.0) * 150.0, -(400.0 + 900.0 * fract(aG.y * 1.9)) * fa, cos(aG.y * 7.0 + fa * 4.0) * 150.0);
+      vec4 mv = viewMatrix * vec4(p, 1.0); vU = vec2(position.x * 2.0, position.y); vC = aC; vN = tq(nl); vV = cameraPosition - p; vS = aS; vD = dd; vK = f1; float fd = length(mv.xyz); vF = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `${M3_FOG} uniform float uT; uniform float uBl; varying vec2 vU; varying vec4 vC; varying vec3 vN; varying vec3 vV; varying vec4 vS; varying float vD; varying float vF; varying float vK; varying float vNr; uniform float uFoK;
+    // one leaflet from o along d: positive inside, and how near its middle vein
+    vec3 lf(vec2 p, vec2 o, vec2 d, float l){ vec2 q = p - o; float a = dot(q, d) / l, b = abs(q.x * d.y - q.y * d.x) / l; return vec3(min(a * (1.04 - a) * (1.25 - a * 0.5) * 0.86 - b, a), b, a); }
+    void main(){ vec2 p = vec2(abs(vU.x) * 0.5, vU.y); float px = fwidth(vU.y) + fwidth(vU.x) * 0.5; vec3 base = vC.rgb, c, glow; float m, vein = 0.0, rib = 0.0;
+      if (vC.a > 0.5){ vec2 q = vec2(vU.x * 0.5, vU.y - 0.5); float r = length(q), an = atan(q.y, q.x), pe = 0.5 + 0.5 * cos(an * 5.0); m = 0.22 + 0.27 * pow(pe, 0.6) - r; base = mix(base, vec3(1.0, 0.93, 0.98), smoothstep(0.1, 0.46, r) * 0.45) * (0.72 + 0.28 * pe); base = mix(vec3(1.0, 0.86, 0.45), base, smoothstep(0.05, 0.1, r)); }
+      else { vec3 A = lf(p, vec2(0.0, 0.66), vec2(0.0, 1.0), 0.34), b; float st = min(0.014 - p.x, 0.8 - p.y);
+        b = lf(p, vec2(0.0, 0.6), vec2(0.72, 0.69), 0.4); if (b.x > A.x) A = b; b = lf(p, vec2(0.0, 0.38), vec2(0.82, 0.57), 0.48); if (b.x > A.x) A = b; b = lf(p, vec2(0.0, 0.17), vec2(0.88, 0.47), 0.44); if (b.x > A.x) A = b;
+        m = max(A.x * 0.42, st); vein = exp(-A.y * 42.0); rib = (1.0 - smoothstep(0.02, 0.06, px)) * smoothstep(0.3, 0.48, abs(fract(A.z * 7.0 - A.y * 8.0) - 0.5)); base *= (0.7 + 0.45 * A.z) * (1.0 + 0.9 * A.y) * (1.0 - 0.16 * rib); }
+      // too small to see the leaflets: a soft oval of the same weight
+      vec2 e = vec2(vU.x, (vU.y - 0.52) * 2.0); m = mix(m, (0.62 - dot(e, e)) * 0.3, smoothstep(0.07, 0.2, px));
+      float a = clamp(m / max(px * 0.7, 0.002) + 0.5, 0.0, 1.0) * vNr; if (a < (uBl > 0.5 ? 0.5 : 0.06)) discard;
+      vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n;
+      float ds = dot(n, vS.xyz), dm = dot(n, vec3(0.62, 0.55, 0.56));
+      // lit by its own star and by the moon; with the light behind, the leaf glows through
+      vec3 li = mix(vec3(0.1, 0.26, 0.22), vec3(0.34, 0.42, 0.66), n.y * 0.5 + 0.5) + vec3(0.9, 0.96, 1.0) * max(dm, 0.0) * 0.75 + vec3(1.0, 0.97, 0.9) * max(ds, 0.0) * vS.w;
+      vec3 tr = vec3(0.75, 1.15, 0.7) * (max(-ds, 0.0) * vS.w + max(-dm, 0.0) * 0.5);
+      c = base * (li * (0.85 + 0.3 * vK) + tr * 0.9) * (1.0 + vein * 0.7);
+      glow = base * (vC.a > 0.5 ? 0.2 : 0.1 + 0.28 * vein) * (0.75 + 0.25 * sin(uT * (0.5 + vK) + vK * 30.0));
+      c += glow; vec3 dry = mix(vec3(0.5, 0.24, 0.09), vec3(0.3, 0.2, 0.14), vK) * li; float k = smoothstep(0.0, 0.3, vD); c = mix(c, dry, k); glow *= 1.0 - k; c *= 1.0 - 0.6 * uFoK; glow *= 1.0 - 0.7 * uFoK;
+      if (uBl > 0.5){ gl_FragColor = vec4(glow * 0.9 * (1.0 - vF), 1.0); return; }
+      gl_FragColor = vec4(mix(c, uFogC, vF * 0.8), a); }` });
+  m.alphaToCoverage = true;
+  const o = add(new T.Mesh(g, m)); o.frustumCulled = false; o.renderOrder = 1; o.layers.enable(1); W.foliage = o; W.nLeaf = n;
+}
+/* ---- the glow: what shines (sap, stars, flowers, motes) drawn small on its own, spread wide and laid softly over the picture ---- */
+const M3_FS = `varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+function m3GlowMake(){
+  const T = M3.T, R = M3.R, g = R.getContext(), hf = !!(g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float')), geo = new T.BufferGeometry(), sc = new T.Scene(), cam = new T.Camera();
+  geo.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const u = { uTex: { value: null }, uLow: { value: null }, uPx: { value: new T.Vector2() }, uK: { value: 1 } }, mk = (f, o) => new T.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: M3_FS, fragmentShader: f, depthTest: false, depthWrite: false }, o));
+  const down = mk(`uniform sampler2D uTex; uniform vec2 uPx; varying vec2 vUv; void main(){ vec3 c = min(texture2D(uTex, vUv).rgb, 6.0) * 4.0; c += min(texture2D(uTex, vUv - uPx).rgb, 6.0) + min(texture2D(uTex, vUv + uPx).rgb, 6.0) + min(texture2D(uTex, vUv + vec2(uPx.x, -uPx.y)).rgb, 6.0) + min(texture2D(uTex, vUv - vec2(uPx.x, -uPx.y)).rgb, 6.0); gl_FragColor = vec4(c / 8.0, 1.0); }`);
+  const up = mk(`uniform sampler2D uTex; uniform sampler2D uLow; uniform vec2 uPx; uniform float uK; varying vec2 vUv; void main(){ vec2 h = uPx * 0.5; vec3 c = texture2D(uLow, vUv + vec2(-uPx.x, 0.0)).rgb + texture2D(uLow, vUv + vec2(uPx.x, 0.0)).rgb + texture2D(uLow, vUv + vec2(0.0, uPx.y)).rgb + texture2D(uLow, vUv - vec2(0.0, uPx.y)).rgb
+    + 2.0 * (texture2D(uLow, vUv + vec2(-h.x, h.y)).rgb + texture2D(uLow, vUv + h).rgb + texture2D(uLow, vUv + vec2(h.x, -h.y)).rgb + texture2D(uLow, vUv - h).rgb); gl_FragColor = vec4(texture2D(uTex, vUv).rgb + c / 12.0 * uK, 1.0); }`);
+  const out = mk(`${M3_GRAIN} uniform sampler2D uTex; uniform float uK; varying vec2 vUv; void main(){ vec3 c = texture2D(uTex, vUv).rgb * uK; gl_FragColor = vec4(1.0 - exp(-c) + m3g(0.3), 1.0); }`, { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendEquation: T.AddEquation });
+  const q = new T.Mesh(geo, out); q.frustumCulled = false; sc.add(q);
+  return { T, u, down, up, out, q, sc, cam, geo, hf, sz: '', A: [], B: [], k: 1 };
+}
+function m3GlowSize(G){
+  const s = M3.sz, w = Math.max(8, Math.round(s[0] * 0.5)), h = Math.max(8, Math.round(s[1] * 0.5)), key = w + 'x' + h; if (G.sz === key) return;
+  m3GlowDrop(G); G.sz = key; const T = G.T, rt = (i, d) => new T.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { type: G.hf ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: !!d });
+  for (let i = 0; i < 6; i++){ G.A.push(rt(i, i === 0)); G.B.push(i < 5 ? rt(i) : null); }
+}
+function m3GlowDrop(G){ for (const t of [...G.A, ...G.B]) t && t.dispose(); G.A = []; G.B = []; G.sz = ''; }
+function m3GlowFree(){ const G = M3.G; M3.G = null; if (!G || G === 'no') return; try { m3GlowDrop(G); G.geo.dispose(); G.down.dispose(); G.up.dispose(); G.out.dispose(); } catch {} }
+// the scene as it was before the glow was drawn
+function m3GlowBack(){ const W = M3.W; W.u.uBl.value = 0; M3.cam.layers.set(0); W.tree.geometry.setDrawRange(0, Infinity); if (W.foliage) W.foliage.geometry.instanceCount = W.nLeaf; }
+function m3Glow(){
+  if (M3.G === 'no' || (COARSE && M3.lite) || M3.slow > 1) return;
+  const R = M3.R, W = M3.W, cam = M3.cam;
+  try {
+    const G = M3.G || (M3.G = m3GlowMake()), u = G.u; m3GlowSize(G);
+    const pass = (m, tex, low, to, k) => { G.q.material = m; u.uTex.value = tex && tex.texture; u.uLow.value = low && low.texture; const s = low || tex; u.uPx.value.set(1 / s.width, 1 / s.height); u.uK.value = k; R.setRenderTarget(to); R.render(G.sc, G.cam); };
+    const tg = W.tree.geometry, fg = W.foliage && W.foliage.geometry, p = cam.position;
+    W.u.uBl.value = 1; cam.layers.set(1); tg.setDrawRange(0, W.nTrunk); if (fg) fg.instanceCount = W.nFlower; W.planets.layers[m3Near([p.x, p.y, p.z]) < 500 ? 'enable' : 'disable'](1); // the planets cover the light only when you are near them
+    R.setClearColor(0, 1); R.setRenderTarget(G.A[0]); R.render(M3.scene, cam); m3GlowBack(); R.setClearColor(0x030308, 1);
+    for (let i = 1; i < 6; i++) pass(G.down, G.A[i - 1], null, G.A[i], 1);
+    let low = G.A[5]; for (let i = 4; i >= 0; i--){ pass(G.up, G.A[i], low, G.B[i], [0.8, 0.85, 0.9, 0.95, 1][i]); low = G.B[i]; }
+    const ac = R.autoClear; R.autoClear = false; pass(G.out, G.B[0], null, null, 0.3); R.autoClear = ac;
+  } catch (e){ console.error(e); m3GlowFree(); M3.G = 'no'; m3GlowBack(); R.setRenderTarget(null); R.autoClear = true; R.setClearColor(0x030308, 1); BB('3d-bagliore-no', String(e && e.message || e).slice(0, 90)); }
+}
 function m3Dispose(){
   const W = M3.W; if (!W) return;
   for (const o of W.objs){ M3.scene.remove(o); o.geometry && o.geometry.dispose(); }
@@ -433,7 +593,7 @@ function m3Ensure(){
     if (M3.lost) m3Release();
     if (!M3.R){
       const cv = document.createElement('canvas'); cv.id = 'mv3C'; cv.setAttribute('aria-label', 'Multiverso in 3D'); mvC.insertAdjacentElement('beforebegin', cv);
-      const R = new T.WebGLRenderer({ canvas: cv, antialias: dprNow < 1.8, alpha: false, powerPreference: COARSE ? 'default' : 'high-performance' });
+      const R = new T.WebGLRenderer({ canvas: cv, antialias: dprNow < 1.8 || !(COARSE && M3.lite), alpha: false, powerPreference: COARSE ? 'default' : 'high-performance' });
       R.setClearColor(0x030308, 1);
       try { const g = R.getContext(), dbg = g.getExtension('WEBGL_debug_renderer_info'); BB('gl-creato', { tex: g.getParameter(g.MAX_TEXTURE_SIZE), gpu: dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?', gl2: R.capabilities.isWebGL2, aa: g.getContextAttributes().antialias }); } catch (e) { BB('gl-creato', '?'); } M3.R = R; M3.cv = cv; M3.scene = new T.Scene(); M3.cam = new T.PerspectiveCamera(55, 1, 1, 20000); M3.cam.rotation.order = 'YXZ'; M3.sz = null; M3.lost = false;
       // the graphics card took the drawing back (memory, another app): leave cleanly, it will be rebuilt next time
@@ -448,12 +608,15 @@ function m3Ensure(){
 // give everything back: scene, textures, the graphics context and its canvas (phones do it each time they leave)
 function m3Release(){
   try { if (M3.W) m3Dispose(); } catch {}
+  m3GlowFree();
   // forgotten first, so the "context lost" of the old canvas is not taken for a new loss
   const R = M3.R, cv = M3.cv;
   M3.R = null; M3.cv = null; M3.scene = null; M3.sz = null; M3.lastF = 0;
   if (R){ try { R.dispose(); R.forceContextLoss(); } catch {} }
   if (cv){ cv.remove(); }
 }
+// the Mondo 616 is over it: on a phone the tree keeps its things but not its big picture, until you are back (m3Size gives it back)
+function m3Nap(){ if (!COARSE || !M3.R || M3.lost) return; m3GlowFree(); try { M3.R.setSize(2, 2, false); } catch {} M3.sz = null; }
 // the multiverse in 3D built again after the graphics card took it back, with the camera where it was
 function m3Revive(now){
   M3.revs = (M3.revs || []).filter(t => now - t < 20000);
@@ -466,10 +629,10 @@ function m3Revive(now){
 }
 function m3DropGround(){ const W = M3.W; if (W && W.plTex){ W.plTex.dispose(); W.plTex = null; W.plU.uMap.value = null; W.plane.visible = false; } }
 function m3Size(){
-  const W = stageRect.width, H = stageRect.height, d = Math.min(dprNow, COARSE ? [1.25, 1, 0.85, 0.85][M3.lite] : 2) * (M3.slow > 1 ? 0.6 : M3.slow ? 0.8 : 1);
+  const W = stageRect.width, H = stageRect.height, d = Math.min(dprNow, COARSE ? (M3.up === 1 ? 2 : M3_Q[M3.lite]) : 2) * (M3.slow > 1 ? 0.6 : M3.slow ? 0.8 : 1);
   if (M3.sz && M3.sz[0] === W && M3.sz[1] === H && M3.sz[2] === d) return;
   M3.sz = [W, H, d]; M3.R.setPixelRatio(d); M3.R.setSize(W, H, false); M3.cv.style.width = W + 'px'; M3.cv.style.height = H + 'px';
-  M3.cam.aspect = W / Math.max(1, H); M3.cam.updateProjectionMatrix();
+  M3.cam.aspect = W / Math.max(1, H); M3.cam.updateProjectionMatrix(); if (M3.W) M3.W.u.uPx.value = COARSE ? d / 1.25 : 1;
 }
 
 /* ---- where things are right now ---- */
@@ -492,7 +655,7 @@ function m3Near(p){
 const M3_FOV = 55;
 function m3Home(){
   const W0 = stageRect.width, H0 = stageRect.height, asp = W0 / Math.max(1, H0), vt = Math.tan(M3_FOV * Math.PI / 360), ht = vt * asp;
-  const D = Math.max(1250 / vt, 1560 / ht), tgt = [0, M3_H * 0.43, 0], yaw = 0.35, pos = [tgt[0] + Math.sin(yaw) * D, tgt[1] + D * 0.16, tgt[2] + Math.cos(yaw) * D];
+  const D = Math.max(1250 / vt, (COARSE && M3.lite ? 1560 : 1360) / ht), tgt = [0, M3_H * 0.43, 0], yaw = 0.35, pos = [tgt[0] + Math.sin(yaw) * D, tgt[1] + D * 0.16, tgt[2] + Math.cos(yaw) * D];
   return m3Pose(pos, tgt);
 }
 function m3Pose(pos, tgt){ const d = v3.norm(v3.sub(tgt, pos)); return { pos, yaw: Math.atan2(-d[0], -d[2]), pitch: Math.asin(clamp(d[1], -1, 1)) }; }
@@ -671,14 +834,20 @@ function m3Hover(p){
 }
 
 /* ---- one frame ---- */
+// the haze is made for being inside the crown: from far away (a tall screen) it opens, or the whole tree would be lost in it
+function m3Fog(){ const p = M3.cam.position, k = Math.max(4300, Math.hypot(p.x, p.y - 700, p.z) * 1.6); M3.W.u.uFog.value = 1 / (k * k); }
 function m3Frame(now){
   const W = M3.W, T = M3.T; if (!W) return;
   m3Size();
-  const dt = M3.lastF ? clamp((now - M3.lastF) / 1000, 0, 0.1) : 0.016; M3.lastF = now;
+  const dt = M3.lastF ? clamp((now - M3.lastF) / 1000, 0, 0.1) : 0.016, mo0 = M3.morph; M3.lastF = now;
   // a slow device draws fewer pixels
-  if (!reduced() && !MV.anim){ M3.ft = (M3.ft || dt) * 0.95 + dt * 0.05; if (M3.ft > 0.045 && M3.slow < 2 && now - (M3.slowT || 0) > 3000){ M3.slow++; M3.slowT = now; } }
+  if (!reduced() && !MV.anim){ M3.ft = (M3.ft || dt) * 0.95 + dt * 0.05; const since = now - (M3.slowT || 0);
+    if (M3.ft > 0.04 && since > 3000 && (M3.up === 1 || M3.slow < 2)){ if (M3.up === 1) M3.up = -1; else M3.slow++; M3.slowT = now; }
+    else if (COARSE && !M3.lite && !M3.up && !M3.slow && !mo0 && dprNow > 1.6){ if (M3.ft > 0.0195) M3.quick = now; else if (now - (M3.quick || (M3.quick = now)) > 5000){ M3.up = 1; M3.slowT = now; BB('3d-fine'); } } }
   const t = m3Time(now), u = MV.u, mo = M3.morph;
   W.u.uT.value = t; W.u.uSw.value = reduced() ? 0 : 1;
+  m3Fog();
+  { const o = M3.ctl.orbit, f = W.u.uFoK; if (o && o.c) W.u.uFo.value.set(o.c[0], o.c[1], o.c[2], o.R3 * 1.15 + 12); f.value += ((o && !mo ? 1 : 0) - f.value) * Math.min(1, dt * 3); }
   // the morph: the tree grows out of the map, or back into it
   let grow = 1, skyA = 1, brA = 1, plA = 0;
   if (mo){
@@ -701,7 +870,8 @@ function m3Frame(now){
   let gi = W.L.sys.length;
   W.gems.forEach((g, j) => { gA.aC.array.set(g.p, gi * 3); gA.aS.array[gi] = 70 * (1 + 0.15 * Math.sin(t * 1.7 + j)); gA.aCol.array.set(m3Rgb(g.col), gi * 3); gA.aA.array[gi] = 1.2 * smooth(0, 0.08, grow); gi++; });
   const NC = W.NC, cp = W.cmPos, ca = W.cmA;
-  for (let j = 0; j < 14; j++){ const y = (j + 0.5) / 14 * W.L.H; gA.aC.array.set([0, y, 0], gi * 3); gA.aS.array[gi] = (380 + 260 * y / W.L.H); gA.aCol.array.set([0.4, 1, 0.45], gi * 3); gA.aA.array[gi] = (0.2 + 0.24 * y / W.L.H) * (1 - 0.9 * smooth(0, 0.4, W.u.uDead.value)) * smooth(y / W.L.H * 0.34 - 0.02, y / W.L.H * 0.34 + 0.04, grow) * (0.85 + 0.15 * Math.sin(t * 0.8 + j)); gi++; }
+  const cbl = Math.hypot(M3.cam.position.x, M3.cam.position.z) || 1, cbx = M3.cam.position.x / cbl, cbz = M3.cam.position.z / cbl;
+  for (let j = 0; j < 14; j++){ const y = (j + 0.5) / 14 * W.L.H; gA.aC.array.set([-cbx * 110, y, -cbz * 110], gi * 3); gA.aS.array[gi] = (380 + 260 * y / W.L.H); gA.aCol.array.set([0.4, 1, 0.45], gi * 3); gA.aA.array[gi] = (0.2 + 0.24 * y / W.L.H) * (W.foliage ? 0.42 : 1) * (1 - 0.9 * smooth(0, 0.4, W.u.uDead.value)) * smooth(y / W.L.H * 0.34 - 0.02, y / W.L.H * 0.34 + 0.04, grow) * (0.85 + 0.15 * Math.sin(t * 0.8 + j)); gi++; }
   for (const x of W.extra){ gA.aC.array.set(x.p, gi * 3); gA.aS.array[gi] = x.s; gA.aCol.array.set(x.c, gi * 3); gA.aA.array[gi] = x.a * smooth(0.8, 1, grow) * (0.65 + 0.35 * Math.sin(t * x.f)); gi++; }
   { const ca = t * 0.11, cx = Math.cos(ca) * 430, cz = Math.sin(ca * 1.3) * 380; for (const q of W.alioth){ const a = t * 0.5 + q.ph; gA.aC.array.set([cx + Math.cos(a) * q.r, -430 + Math.sin(a * 0.7 + q.k) * 60, cz + Math.sin(a) * q.r], gi * 3); gA.aS.array[gi] = q.s; gA.aCol.array.set(q.k % 3 ? [0.5, 0.18, 0.85] : [0.85, 0.2, 0.6], gi * 3); gA.aA.array[gi] = 0.26 * smooth(0.6, 1, grow) * (0.75 + 0.25 * Math.sin(t * 1.9 + q.k * 2.0)) * (Math.sin(t * 7.0 + q.k) > 0.985 ? 2.2 : 1); gi++; } }
   W.blooms.forEach((bl, j) => { const sw = m3Sway(bl.p[0], bl.p[1], bl.p[2], t, reduced() ? 0 : 1); gA.aC.array.set([bl.p[0] + sw[0], bl.p[1] + sw[1], bl.p[2] + sw[2]], gi * 3); gA.aS.array[gi] = bl.s * (1 + 0.08 * Math.sin(t * 0.5 + j)); gA.aCol.array.set(bl.c, gi * 3); gA.aA.array[gi] = (COARSE ? 0.13 : 0.1) * (1 - 0.86 * smooth(0.35, 1, W.u.uDead.value)) * smooth(0.55, 0.95, grow) * (0.8 + 0.2 * Math.sin(t * 0.7 + j * 2.1)); gi++; });
@@ -753,9 +923,9 @@ function m3Frame(now){
   const kv = Math.min(1, dt * 5); M3.vo = M3.vo || [0, 0]; M3.vo[0] += (ox - M3.vo[0]) * kv; M3.vo[1] += (oy - M3.vo[1]) * kv;
   if (Math.abs(M3.vo[0]) > 0.5 || Math.abs(M3.vo[1]) > 0.5) M3.cam.setViewOffset(stageRect.width, stageRect.height, M3.vo[0], M3.vo[1], stageRect.width, stageRect.height); else if (M3.cam.view && M3.cam.view.enabled) M3.cam.clearViewOffset();
   const cpos = M3.cam.position; W.sky.position.copy(cpos); W.starsF.position.copy(cpos);
-  if (!W.skyU.uHas.value && SKY.im && SKY.d && !(COARSE && M3.lite)){ const tx = new T.Texture(SKY.im); tx.wrapS = T.RepeatWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true; W.skyU.uMap.value = tx; W.skyU.uHas.value = 1; W.skyTex = tx; }
+  if (!W.skyU.uHas.value && SKY.im && SKY.d && !(COARSE && M3.lite > 1)){ const tx = new T.Texture(SKY.im); tx.wrapS = T.RepeatWrapping; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.needsUpdate = true; W.skyU.uMap.value = tx; W.skyU.uHas.value = 1; W.skyTex = tx; }
   for (const f of M3_PRE) f(now, t, dt, cur, mo, grow);
-  if (!(window.__prova === 'C' && !mo)) M3.R.render(M3.scene, M3.cam);
+  if (!(window.__prova === 'C' && !mo)){ M3.R.render(M3.scene, M3.cam); m3Glow(); }
   // the name under the mouse follows what moves under it
   if (M3.mouse && !mo && now - (M3.hovT || 0) > 120){ M3.hovT = now; m3Hover(M3.mouse); }
   m3Overlay(now, t, u, grow);
@@ -1314,7 +1484,7 @@ async function w6Open(opt){
     w6Prog(0.08, 'Apro il catalogo dei luoghi…');
     await Promise.all([w6Index(true), c6Load().catch(() => {})]);
     { const u = opt && opt.u || (opt && opt.k && C6.data && c6Place(opt.k) ? c6Uni(c6Place(opt.k).zona) : '616'), v = w6Has(u) ? u : '616'; if (v !== W6.uni){ W6.uni = v; G6.seen = false; } w6Name(); }
-    w6Renderer(); m6Start();
+    m3Nap(); w6Renderer(); m6Start();
     W6.on = true; W6.lastF = 0;
     W6.busy = false;
     await g6Show(opt && opt.k ? { k: opt.k } : null);
