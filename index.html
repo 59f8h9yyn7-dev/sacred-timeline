@@ -79,18 +79,19 @@
   var O = '59f8h9yyn7-dev', R = 'sacred-timeline', DB = 'dati', MB = 'main', TK = 'stl-gh-token-v1';
   var API = 'https://api.github.com/repos/' + O + '/' + R, F0 = window.fetch.bind(window);
   var tok = null; try { tok = localStorage.getItem(TK); } catch (e) {}
+  var auth = tok; // a key that GitHub refuses is no longer sent: the repository is public, so everything can still be read without it
   var baseSha = null, BASE = location.pathname.replace(/[^/]*$/, '');
   var note = function(k, x){ try { window.BB && window.BB(k, x); } catch (e) {} };
   function E(code, msg){ var e = new Error(msg || code); e.code = code; return e; }
   function gh(path, opt){
     opt = opt || {};
-    var h = { 'Accept': opt.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'Authorization': 'Bearer ' + tok, 'X-GitHub-Api-Version': '2022-11-28' };
-    if (opt.body) h['Content-Type'] = 'application/json';
+    var h = { 'Accept': opt.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (auth) h.Authorization = 'Bearer ' + auth; if (opt.body) h['Content-Type'] = 'application/json';
     return F0(API + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
   }
   async function j(path, opt){
     var r = await gh(path, opt);
-    if (!r.ok){ var t = ''; try { t = (await r.text()).slice(0, 160); } catch (e) {} note('gh-errore', { p: path.slice(0, 40), s: r.status, t: t }); var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok){ var t = ''; try { t = (await r.text()).slice(0, 160); } catch (e) {} note('gh-errore', { p: path.slice(0, 40), s: r.status, t: t }); var e = new Error('GitHub ' + r.status); e.status = r.status; e.txt = t; throw e; }
     return r.json();
   }
   async function headOf(br){ var r = await gh('/git/ref/heads/' + br); if (r.status === 404) return null; if (!r.ok){ var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } return (await r.json()).object.sha; }
@@ -101,26 +102,34 @@
   async function list(dir, ref){ var r = await gh('/contents/' + dir + '?ref=' + ref); if (r.status === 404) return []; if (!r.ok){ var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } var l = await r.json(); return Array.isArray(l) ? l : []; }
   async function mapSha(ref){ var f = (await list('data', ref)).find(function(x){ return x.name === 'map.json'; }); return f ? f.sha : null; }
   // two drawers on this device (U06). «casa»: the map as it was the last time, with its sha, to start without network.
-  // «posta»: what was saved without network; it leaves by itself as soon as there is one
+  // «posta»: every save passes from here before it leaves, and stays until GitHub has it (no network, no valid key, app closed halfway)
   var KM = new URL('stl-casa/map.json', location.href).href, KP = new URL('stl-posta/', location.href).href, JS = { 'Content-Type': 'application/json' };
   async function casaPut(t, sha){ try { await (await caches.open('casa')).put(KM, new Response(t, { headers: { 'Content-Type': 'application/json', 'X-Sha': sha || '' } })); } catch (e) {} }
   async function casaGet(){ try { var m = await (await caches.open('casa')).match(KM); return m ? { t: await m.text(), sha: m.headers.get('X-Sha') || null } : null; } catch (e) { return null; } }
   async function postaGet(){ var o = {}; try { var c = await caches.open('posta'), ks = await c.keys(); for (var i = 0; i < ks.length; i++){ var m = await c.match(ks[i]), p = decodeURIComponent(ks[i].url.slice(KP.length)); if (m) o[p] = m.headers.get('X-Null') ? null : await m.blob(); } } catch (e) {} window.__posta = Object.keys(o).length; return o; }
   async function postaPut(files){ var c = await caches.open('posta'); for (var p in files){ var v = files[p], b = v === null ? null : v instanceof Blob ? v : new Blob([v && v.content !== undefined ? v.content : v], { type: (v && v.contentType) || 'application/octet-stream' }); await c.put(KP + encodeURIComponent(p), new Response(b === null ? '' : b, { headers: b === null ? { 'X-Null': '1' } : { 'Content-Type': b.type || 'application/octet-stream' } })); } window.__posta = 1; }
   async function postaDel(ps){ try { var c = await caches.open('posta'); for (var i = 0; i < ps.length; i++) await c.delete(KP + encodeURIComponent(ps[i])); } catch (e) {} window.__posta = 0; }
+  function here(){ try { return localStorage.getItem('stl-qui') === '1'; } catch (e) { return false; } } // something was kept on this device
+  function keyState(){ return !tok ? 'manca' : ok === false ? 'scaduta' : 'ok'; }
+  async function blobSha(t){ var b = new TextEncoder().encode(t), h = new TextEncoder().encode('blob ' + b.length + '\0'), x = new Uint8Array(h.length + b.length); x.set(h); x.set(b, h.length); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', x))).map(function(v){ return v.toString(16).padStart(2, '0'); }).join(''); }
+  async function hold(files, mt){
+    await postaPut(files); if (mt) await casaPut(mt, baseSha); try { localStorage.setItem('stl-qui', '1'); } catch (e) {}
+    for (var p in files) if (p.indexOf('img/') === 0 && files[p]) try { var b = files[p] instanceof Blob ? files[p] : new Blob([files[p].content], { type: files[p].contentType }); await (await caches.open('run')).put(new Request(new URL(p, location.href).href), new Response(b, { headers: { 'Content-Type': b.type || 'image/jpeg' } })); } catch (e2) {}
+  }
   async function loadMap(){
     var t, sha;
     try {
       var got = await Promise.race([(async function(){ var head = (await dataHead(false)) || (await headOf(MB)), s = await mapSha(head), r = await gh('/git/blobs/' + s, { raw: true }); if (!r.ok){ var e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } var x = await r.text(); JSON.parse(x); return [x, s]; })(), new Promise(function(_, no){ setTimeout(function(){ no(new Error('lento')); }, 12000); })]);
       t = got[0]; sha = got[1];
     } catch (e){
-      if (e.status === 401) throw e; var k = await casaGet(); if (!k){ baseSha = baseSha || '?'; throw e; }
+      if (e.status === 401 && auth){ auth = null; ok = false; return loadMap(); } var k = await casaGet(); if (!k){ baseSha = baseSha || '?'; throw e; }
       JSON.parse(k.t); baseSha = k.sha || '?'; note('mappa-da-casa', String(e.message || e).slice(0, 40)); await postaGet(); return new Response(k.t, { status: 200, headers: JS });
     }
     note('mappa-da-github', sha.slice(0, 7)); baseSha = sha;
     var po = await postaGet(), mine = po['data/map.json'];
     if (mine){
       var c = await casaGet(), mt = await mine.text();
+      if (mt === t){ await postaDel(Object.keys(po)); casaPut(t, sha); return new Response(t, { status: 200, headers: JS }); } // it had already arrived
       if (c && c.sha === sha){ setTimeout(flush, 9000); return new Response(mt, { status: 200, headers: JS }); } // nobody touched it since: the one on the phone is the newest
       // it changed elsewhere while this phone was without network: the page asks which one to keep
       try { if (!sessionStorage.getItem('stl-pending-v1')) sessionStorage.setItem('stl-pending-v1', mt); } catch (e) {} await postaDel(Object.keys(po).filter(function(p){ return p.indexOf('img/') !== 0; })); note('posta-diversa');
@@ -135,31 +144,36 @@
   // the map and the saved versions are read from where the app saves them
   window.fetch = function(input, init){
     try {
-      if (tok && ok !== false){
+      if (tok || here()){
         var u = new URL(typeof input === 'string' ? input : input.url, location.href);
         if (u.origin === location.origin && u.pathname.indexOf(BASE) === 0){
           var rel = u.pathname.slice(BASE.length);
-          if (rel === 'data/map.json') return loadMap().catch(function(e){ note('mappa-da-pagina', String(e.message || e).slice(0, 60)); return F0(input, init); });
-          if (rel.indexOf('bk/') === 0) return readFile(rel).then(function(r){ return r || F0(input, init); }).catch(function(){ return F0(input, init); });
+          if (rel === 'data/map.json') return loadMap().catch(function(e){ note('mappa-da-pagina', String(e.message || e).slice(0, 60)); return pageMap(input, init); });
+          if (rel.indexOf('bk/') === 0) return postaGet().then(function(o){ return o[rel] ? new Response(o[rel], { status: 200, headers: JS }) : readFile(rel); }).then(function(r){ return r || F0(input, init); }).catch(function(){ return F0(input, init); });
         }
-      }
+      } else if (/(^|\/)data\/map\.json$/.test(String(typeof input === 'string' ? input : input.url).split('?')[0])) return pageMap(input, init);
     } catch (e) {}
     return F0(input, init);
   };
+  // the map as the page carries it: its sha is worked out here, so what is changed on top of it can be sent later
+  function pageMap(input, init){ return F0(input, init).then(async function(r){ try { if (r.ok) baseSha = await blobSha(await r.clone().text()); } catch (e) {} return r; }); }
   function b64(blob){ return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ var s = String(fr.result); res(s.slice(s.indexOf(',') + 1)); }; fr.onerror = function(){ rej(fr.error); }; fr.readAsDataURL(blob); }); }
   var busy = Promise.resolve();
   function publish(files){ var p = busy.then(function(){ return publish0(files); }); busy = p.catch(function(){}); return p; }
   async function publish0(files){
     var old = await postaGet(), all = Object.assign({}, old, files); if (!Object.keys(all).length) return; var mp = all['data/map.json'], mt = mp ? (mp instanceof Blob ? await mp.text() : mp.content !== undefined ? mp.content : mp) : null;
-    try { if (navigator.onLine === false) throw new TypeError('senza rete'); await publish1(all); }
+    // first on the phone, then away: an expired key, a map changed elsewhere or the app closed halfway take nothing with them
+    if (files['data/map.json']) try { await hold(files, mt); } catch (e) { note('posta-piena', String(e && e.name || e).slice(0, 40)); }
+    try { if (navigator.onLine === false) throw new TypeError('senza rete'); await ready; if (keyState() !== 'ok') throw E('chiave'); await publish1(all); }
     catch (e){
-      if (e && (e.code || e.status)) throw e; if (!files['data/map.json']) return; // no network: it stays on the phone
-      await postaPut(files); await casaPut(mt, baseSha); for (var p in files) if (p.indexOf('img/') === 0 && files[p]) try { var b = files[p] instanceof Blob ? files[p] : new Blob([files[p].content], { type: files[p].contentType }); await (await caches.open('run')).put(new Request(new URL(p, location.href).href), new Response(b, { headers: { 'Content-Type': b.type || 'image/jpeg' } })); } catch (e2) {} note('in-posta', Object.keys(files).length); return;
+      if (e && (e.code === 'chiave' || e.code === 'capability_disabled')){ window.__posta = 1; note('senza-chiave', keyState()); window.dispatchEvent(new Event('stl-chiave')); return; }
+      if (e && (e.code || e.status)) throw e; window.__posta = 1; note('in-posta', Object.keys(files).length); return; // no network
     }
-    if (mt) await casaPut(mt, baseSha); var ks = Object.keys(old); if (ks.length){ await postaDel(ks); window.dispatchEvent(new Event('stl-posta')); }
+    if (mt) await casaPut(mt, baseSha); await postaDel(Object.keys(all)); if (Object.keys(old).length) window.dispatchEvent(new Event('stl-posta'));
   }
-  function flush(){ if (tok && ok !== false && navigator.onLine !== false) postaGet().then(function(o){ if (Object.keys(o).length) publish({}).catch(function(e){ note('posta-errore', String(e.message || e).slice(0, 40)); }); }); }
+  function flush(){ if (keyState() === 'ok' && navigator.onLine !== false) postaGet().then(function(o){ if (Object.keys(o).length) publish({}).catch(function(e){ note('posta-errore', String(e.message || e).slice(0, 40)); if (e && e.code === 'rate_limited') setTimeout(flush, 70000); }); }); }
   addEventListener('online', function(){ setTimeout(flush, 1500); }); document.addEventListener('visibilitychange', function(){ if (!document.hidden && window.__posta) flush(); });
+  var up = {};
   async function publish1(files){
     try {
       var head = await dataHead(true), cur = await mapSha(head);
@@ -170,7 +184,7 @@
         var p = paths[i], v = files[p];
         if (v === null){ if (have[p]) tree.push({ path: p, mode: '100644', type: 'blob', sha: null }); continue; }
         var blob = v instanceof Blob ? v : new Blob([v && v.content !== undefined ? v.content : v], { type: (v && v.contentType) || 'application/octet-stream' });
-        var bj = await j('/git/blobs', { method: 'POST', body: { content: await b64(blob), encoding: 'base64' } });
+        var uk = p.indexOf('img/') === 0 ? p + '|' + blob.size : '', bj = uk && up[uk] ? { sha: up[uk] } : await j('/git/blobs', { method: 'POST', body: { content: await b64(blob), encoding: 'base64' } }); if (uk) up[uk] = bj.sha;
         tree.push({ path: p, mode: '100644', type: 'blob', sha: bj.sha });
         if (p === 'data/map.json') newMap = bj.sha; else if (p.indexOf('img/') === 0) pics.push([p, blob]);
       }
@@ -187,6 +201,7 @@
       if (err && err.code) throw err;
       var s = err && err.status;
       if (s === 401){ ok = false; throw E('capability_disabled', 'token'); }
+      if (s === 403 && /not accessible|permission/i.test(err.txt || '')){ ok = false; throw E('capability_disabled', 'permessi'); }
       if (s === 403 || s === 429) throw E('rate_limited');
       throw err;
     }
@@ -197,12 +212,15 @@
     var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); }, 4000);
   }
   // is the token good? (asked once, the answer is what the page waits for)
-  var ok = null, ready = !tok ? Promise.resolve(false) : gh('').then(function(r){ if (r.status === 401 || r.status === 404){ ok = false; return false; } if (!r.ok) return false; return r.json().then(function(x){ ok = !!(x.permissions && x.permissions.push); return ok; }); }).catch(function(){ return true; }); // no network: the saves go to «posta»
+  var ok = null, ready = !tok ? Promise.resolve(false) : gh('').then(function(r){ if (r.status === 401 || r.status === 404){ ok = false; auth = null; return false; } if (!r.ok) return false; return r.json().then(function(x){ ok = !!(x.permissions && x.permissions.push); return ok; }); }).catch(function(){ return true; }); // no network: the saves go to «posta»
   window.claude = { use: function(name){
-    if (name === 'artifact') return ready.then(function(good){ return good ? { publish: publish } : null; });
+    if (name === 'artifact') return ready.then(function(){ return { publish: publish }; }); // without a valid key the saves stay in «posta»
     if (name === 'downloads') return Promise.resolve({ save: save });
     return Promise.resolve(null);
   } };
+  // a photo saved from the app is on the branch «dati» before the site carries it: if it is not here, it comes from there
+  window.addEventListener('error', function(e){ var t = e.target; if (!t || t.tagName !== 'IMG' || t.dataset.dati) return; var m = /\/img\/((?:th-)?card-[^/?#]+)$/.exec(t.src || ''); if (!m) return; e.stopImmediatePropagation(); t.dataset.dati = '1'; t.src = 'https://raw.githubusercontent.com/' + O + '/' + R + '/' + DB + '/img/' + m[1]; }, true);
+  window.stlKey = keyState; window.stlPosta = postaGet; try { navigator.storage && navigator.storage.persist && here() && navigator.storage.persist(); } catch (e) {}
   // ---- the panel where the token is given ----
   function panel(){
     var d = document.createElement('div'); d.id = 'ghPanel';
@@ -210,8 +228,9 @@
     var el = function(tag, css, txt){ var x = document.createElement(tag); if (css) x.style.cssText = css; if (txt) x.textContent = txt; return x; };
     var btn = function(t, f, main){ var b = el('button', 'font:600 15px -apple-system,sans-serif;padding:12px 18px;margin:0 10px 10px 0;border-radius:10px;border:1px solid ' + (main ? '#ff8a2a' : '#3a3d4a') + ';background:' + (main ? '#ff8a2a' : 'transparent') + ';color:' + (main ? '#111' : '#e8e6df'), t); b.onclick = f; return b; };
     d.appendChild(el('div', 'font:600 19px -apple-system,sans-serif;color:#ff8a2a;margin-bottom:8px', 'Salvataggio delle modifiche'));
-    var st = el('div', 'margin-bottom:14px;color:#b9b6ad', tok ? 'Controllo…' : 'Non collegato: le modifiche fatte qui non vengono salvate.'); d.appendChild(st);
-    if (tok) ready.then(function(g){ st.textContent = g ? 'Collegato: le modifiche si salvano da sole.' : (ok === false ? 'La chiave non è più valida: creane una nuova e incollala qui.' : 'Non riesco a contattare GitHub in questo momento.'); st.style.color = g ? '#7fd6a0' : '#ffb38a'; });
+    var st = el('div', 'margin-bottom:14px;color:#b9b6ad', tok ? 'Controllo…' : 'Non collegato: foto e modifiche restano solo su questo telefono.'); d.appendChild(st);
+    postaGet().then(function(o){ var k = Object.keys(o), n = k.filter(function(p){ return /^img\/(?!th-)/.test(p); }).length; if (!k.length) return; st.insertAdjacentElement('afterend', el('div', 'margin-bottom:14px;padding:10px 12px;border-radius:10px;background:rgba(127,214,160,.12);color:#a9e6c0', (n ? (n === 1 ? 'Una foto' : n + ' foto') + ' e le altre modifiche sono' : 'Le ultime modifiche sono') + ' al sicuro su questo telefono. Partono da sole appena colleghi la chiave.')); });
+    if (tok) ready.then(function(g){ st.textContent = g ? 'Collegato: le modifiche si salvano da sole.' : (ok === false ? 'La chiave di GitHub è scaduta o non può più scrivere: creane una nuova e incollala qui sotto.' : 'Non riesco a contattare GitHub in questo momento.'); st.style.color = g ? '#7fd6a0' : '#ffb38a'; });
     var ol = el('ol', 'padding-left:20px;margin:0 0 14px;color:#cfccc4');
     [null, 'Token name: "Timeline". Expiration: "No expiration" o la più lunga.', 'Repository access: "Only select repositories" e scegli ' + R + '.', 'Permissions > Repository permissions > Contents: "Read and write".', 'Tocca "Generate token", copia la chiave (inizia con github_pat_) e incollala qui sotto.'].forEach(function(t){ var li = el('li', 'margin-bottom:6px', t); if (t === null){ li.appendChild(document.createTextNode('Apri ')); var ln = el('a', 'color:#ff8a2a', 'questa pagina di GitHub'); ln.href = 'https://github.com/settings/personal-access-tokens/new'; ln.target = '_blank'; ln.rel = 'noopener'; li.appendChild(ln); li.appendChild(document.createTextNode(' (accedi se serve).')); } ol.appendChild(li); });
     d.appendChild(ol);
@@ -1949,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '28'; // same number as VERSION in sw.js and the files in app/
+const APPV = '29'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5400,7 +5419,7 @@ let art = null, dl = null, readOnly = false, canSave = false;
 let dirty = false, saving = false, saveT = 0, again = false;
 function setStatus(s, txt){
   const el = $('#status'); el.dataset.s = s;
-  $('#statusTxt').textContent = txt || ({ saved: window.__posta ? 'Salvato qui, parte con la rete' : 'Salvato', dirty: 'Da salvare', saving: 'Salvataggio…', error: 'Non salvato', idle: '', local: 'Modifiche solo in questa vista', ro: 'Sola lettura' })[s] || '';
+  $('#statusTxt').textContent = txt || ({ saved: !window.__posta ? 'Salvato' : window.stlKey && stlKey() !== 'ok' ? 'Solo sul telefono: chiave da rinnovare' : 'Salvato qui, parte con la rete', dirty: 'Da salvare', saving: 'Salvataggio…', error: 'Non salvato', idle: '', local: 'Modifiche solo in questa vista', ro: 'Sola lettura' })[s] || '';
   el.title = $('#statusTxt').textContent;
 }
 function markDirty(){
@@ -5445,7 +5464,11 @@ async function saveNow(){
   if (again || (dirty && canSave && $('#status').dataset.s === 'dirty')){ clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && dirty) saveNow(); });
-window.addEventListener('stl-posta', () => { if (!dirty) setStatus('saved'); toast('Le modifiche fatte senza rete sono salvate'); });
+window.addEventListener('stl-posta', () => { if (!dirty) setStatus('saved'); toast('Foto e modifiche rimaste sul telefono: ora sono salvate su GitHub'); });
+// the key of GitHub is missing or expired: nothing is lost, but it stays on this phone until there is a new one
+let keyTold = false;
+window.addEventListener('stl-chiave', () => { setStatus('saved'); if (keyTold) return; keyTold = true; toast('Salvato su questo telefono. La chiave di GitHub va rinnovata: menu ⋯, «Salvataggio nell\'app»'); });
+HOOK.boot.push(async () => { try { const o = await stlPosta(); let n = 0; for (const p in o) if (p.startsWith('img/') && o[p]){ blobs.set(p.slice(4), URL.createObjectURL(o[p])); n++; } if (n) refreshCard(); } catch {} });
 let explained = false;
 function maybeExplainSaving(){
   if (explained) return; explained = true;
@@ -5463,7 +5486,7 @@ async function initCaps(){
 }
 function updateMenu(){
   $('#mExport').disabled = !dl;
-  $('#mNote').textContent = canSave ? 'La mappa si salva da sola mentre lavori in modalità Modifica.' : 'In questa vista il salvataggio automatico non è disponibile.';
+  $('#mNote').textContent = canSave && window.stlKey && stlKey() !== 'ok' ? 'Foto e modifiche restano su questo telefono finché non rinnovi la chiave di GitHub.' : canSave ? 'La mappa si salva da sola mentre lavori in modalità Modifica.' : 'In questa vista il salvataggio automatico non è disponibile.';
 }
 
 /* ---- export / import ---- */
