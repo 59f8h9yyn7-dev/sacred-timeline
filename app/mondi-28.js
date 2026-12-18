@@ -302,13 +302,14 @@ function m3Build(){
   tree.frustumCulled = false;
   /* stars: instanced spheres + camera-facing glows */
   const nS = L.sys.length;
+  if (full) m3Suns(W, L, { T, mat, add, common }); else {
   const sg = new T.IcosahedronGeometry(1, 2);
   const stars = add(new T.InstancedMesh(sg, mat({ uniforms: common, vertexShader: `${M3_FOG} attribute vec3 aCol; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vFog;
     void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vCol = aCol; float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `${M3_FOG} uniform float uBl; varying vec3 vN; varying vec3 vV; varying vec3 vCol; varying float vFog;
     void main(){ if (uBl > 0.5){ gl_FragColor = vec4((vCol * 0.9 + 0.2) * (1.0 - vFog * 0.5), 1.0); return; } float d = abs(dot(normalize(vN), normalize(vV))); vec3 c = mix(vCol * 1.2, vec3(1.0, 0.99, 0.95), pow(d, 1.6)); gl_FragColor = vec4(mix(c, uFogC, vFog * 0.5), 1.0); }` }), nS));
   stars.geometry.setAttribute('aCol', new T.InstancedBufferAttribute(new Float32Array(L.sys.flatMap(o => m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'))), 3));
-  stars.frustumCulled = false; stars.layers.enable(1); W.stars = stars;
+  stars.frustumCulled = false; stars.layers.enable(1); W.stars = stars; }
   const bb = (n, frag, blend = T.AdditiveBlending) => {
     const q = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv'));
     g.setAttribute('aC', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aS', new T.InstancedBufferAttribute(new Float32Array(n), 1));
@@ -354,6 +355,7 @@ function m3Build(){
     });
   }
   W.PL = PL; W.MO = MO; W.RI = RI;
+  if (full){ m3Bodies(W, L, { T, mat, add, common, PL, MO, RI }); W.sunMat.uniforms.uMp.value = W.relief.texture; } else {
   const sph = new T.SphereGeometry(1, 18, 12);
   const planetMat = mat({ uniforms: common, vertexShader: `${M3_FOG} attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute float aBand; attribute vec3 aStar;
     varying vec3 vN; varying vec3 vW; varying vec3 vV; varying vec3 vC0; varying vec3 vC1; varying vec3 vC2; varying float vBand; varying vec3 vL; varying vec3 vStar; varying float vFog;
@@ -386,7 +388,7 @@ function m3Build(){
     vertexShader: `${M3_FOG} attribute vec3 aC; varying vec3 vC; varying float vR; varying float vFog; void main(){ vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vC = aC; vR = length(position.xy); float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `${M3_FOG} varying vec3 vC; varying float vR; varying float vFog; void main(){ float a = 0.55 * (0.6 + 0.4 * sin(vR * 22.0)); gl_FragColor = vec4(mix(vC, uFogC, vFog), a * (1.0 - vFog)); }` }), Math.max(1, RI.length)));
   inst(rings, 'aC', RI.length, a => RI.forEach((p, i) => a.set(m3Rgb(p.P.col[2]), i * 3)));
-  rings.frustumCulled = false; W.rings3 = rings;
+  rings.frustumCulled = false; W.rings3 = rings; }
   /* orbits: drawn once around each system's resting centre; the shader moves them with the wind */
   const OP = [], OC = [], OG = [];
   for (const o of L.sys) for (const p of o.pl){
@@ -412,7 +414,13 @@ function m3Build(){
   if (BA.g.length){
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(BA.c, 3)); g.setAttribute('aE1', new T.Float32BufferAttribute(BA.e1, 3)); g.setAttribute('aE2', new T.Float32BufferAttribute(BA.e2, 3));
     g.setAttribute('aP', new T.Float32BufferAttribute(BA.p, 4)); g.setAttribute('aG', new T.Float32BufferAttribute(BA.g, 1));
-    const belts = add(new T.Points(g, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    const belts = full ? add(new T.Points(g, mat({ uniforms: common, transparent: true, depthWrite: false,
+      vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uPx; attribute vec3 aE1; attribute vec3 aE2; attribute vec4 aP; attribute float aG; varying float vA; varying vec3 vL; varying float vS;
+        void main(){ vec3 c = position + sway(position); float a = aP.x + uT * 0.035; vec3 nrm = cross(aE1, aE2); vec3 p = c + (cos(a) * aE1 + sin(a) * aE2) * aP.y + nrm * aP.z;
+          vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); vA = smoothstep(aG + 0.04, aG + 0.14, uGrow) * exp(-fd * fd * uFog * 1.3); vL = normalize((viewMatrix * vec4(c - p, 0.0)).xyz); vS = fract(aP.x * 7.31);
+          gl_PointSize = clamp((190.0 + 620.0 * vS * vS * vS) * (0.5 + 0.5 * aP.w) / -mv.z, 1.2, 22.0) * uPx; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vA; varying vec3 vL; varying float vS; void main(){ vec2 q = (gl_PointCoord - 0.5) * vec2(2.0, -2.0); float an = atan(q.y, q.x) + vS * 30.0, R = 0.78 + 0.13 * sin(an * 2.0 + vS * 9.0) + 0.08 * sin(an * 5.0), r = length(q) / R; float a = 1.0 - smoothstep(0.82, 1.0, r); if (a < 0.02) discard;
+        vec3 n = normalize(vec3(q / R + 0.16 * vec2(sin(q.y * 9.0 + vS * 20.0), cos(q.x * 8.0 + vS * 33.0)), sqrt(max(0.05, 1.0 - r * r)))); gl_FragColor = vec4(mix(vec3(0.5, 0.45, 0.41), vec3(0.72, 0.64, 0.54), vS) * (0.26 + 1.15 * max(dot(n, vL), 0.0)), a * vA); }` }))) : add(new T.Points(g, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: `${M3_SW}${M3_FOG} uniform float uGrow; uniform float uPx; attribute vec3 aE1; attribute vec3 aE2; attribute vec4 aP; attribute float aG; varying float vA;
         void main(){ vec3 c = position + sway(position); float a = aP.x + uT * 0.035; vec3 nrm = cross(aE1, aE2); vec3 p = c + (cos(a) * aE1 + sin(a) * aE2) * aP.y + nrm * aP.z;
           vec4 mv = viewMatrix * vec4(p, 1.0); float fd = length(mv.xyz); float k = smoothstep(aG + 0.04, aG + 0.14, uGrow); vA = 0.55 * aP.w * k * exp(-fd * fd * uFog * 1.3);
@@ -487,6 +495,162 @@ function m3Build(){
   M3.W = W; M3.key = key;
   for (const f of M3_BUILT) f(W, T);
   return W;
+}
+/* ---- planets, moons and stars: perfect spheres drawn by the shader on a card that faces you, wearing a relief painted once on a cube of
+   pictures: r = lands, g = craters, b = clouds, a = veins. Each title's kind of world comes from what it is ---- */
+const M3_N3 = `float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float vn3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y), mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }
+  float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h3(vec3(i, 7.0, 3.0)), h3(vec3(i + 1.0, 7.0, 3.0)), f); }`;
+const M3_RINGD = `float ringD(float q, float s, float fw){ float b = 0.3 + 0.7 * n1(q * 8.0 + s * 31.0); b *= mix(0.55 + 0.45 * n1(q * 37.0 + s * 57.0), 0.77, smoothstep(0.008, 0.03, fw)); float g = 1.86 + 0.16 * s; b *= 0.06 + 0.94 * smoothstep(0.02, 0.045 + fw, abs(q - g)); return b * smoothstep(1.3, 1.42, q) * (1.0 - smoothstep(2.28, 2.42, q)); }`;
+function m3Relief(){
+  const T = M3.T, R = M3.R, g = R.getContext(), hf = !!(g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float'));
+  const rt = new T.WebGLCubeRenderTarget(COARSE ? 384 : 512, { type: hf ? T.HalfFloatType : T.UnsignedByteType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const u = { uF: { value: 0 } }, m = new T.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: `varying vec2 vS; void main(){ vS = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `${M3_N3} uniform float uF; varying vec2 vS;
+      const mat3 RM = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
+      vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+      float fb(vec3 p, int n){ float a = 0.5, s = 0.0, w = 0.0; for (int i = 0; i < 8; i++){ if (i >= n) break; s += a * vn3(p); w += a; p = RM * p * 2.03 + 3.7; a *= 0.52; } return s / w; }
+      float rg(vec3 p, int n){ float a = 0.5, s = 0.0, w = 0.0; for (int i = 0; i < 8; i++){ if (i >= n) break; float v = 1.0 - abs(vn3(p) * 2.0 - 1.0); s += a * v * v; w += a; p = RM * p * 2.07 + 5.1; a *= 0.5; } return s / w; }
+      float cr(vec3 d, float k, float q){ vec3 p = d * k + 40.0, i = floor(p), f = fract(p); float h = 0.0;
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++){ vec3 g = vec3(float(x), float(y), float(z)), o = h33(i + g + q); if (o.z < 0.35) continue; float R = 0.14 + 0.34 * o.x * o.x; vec3 c = g + 0.5 + (h33(i + g + q + 9.0) - 0.5) * 0.7 - f;
+          float r = length(c) / R; if (r < 2.2) h += R * (r < 1.0 ? mix(-0.75, 0.55, smoothstep(0.35, 1.0, r * r)) : 0.55 * exp(-(r - 1.0) * 3.6)) * (1.0 - smoothstep(1.6, 2.2, r)); }
+        return h; }
+      void main(){ vec2 c = vS; vec3 d = uF < 0.5 ? vec3(1.0, -c.y, -c.x) : uF < 1.5 ? vec3(-1.0, -c.y, c.x) : uF < 2.5 ? vec3(c.x, 1.0, c.y) : uF < 3.5 ? vec3(c.x, -1.0, -c.y) : uF < 4.5 ? vec3(c.x, -c.y, 1.0) : vec3(-c.x, -c.y, -1.0); d = normalize(d);
+        vec3 b = d + 20.0, w = vec3(fb(b * 1.9, 4), fb(b * 1.9 + 31.0, 4), fb(b * 1.9 + 57.0, 4)) - 0.5;
+        float land = fb(b * 1.55 + w * 1.3, 8), mo = rg(b * 4.6 + w * 1.6, 6), L = smoothstep(0.28, 0.72, land); L = L * 0.8 + mo * 0.24 * smoothstep(0.42, 0.75, L);
+        float C = 0.5 + cr(d, 2.6, 3.0) * 0.8 + cr(d, 5.5, 13.0) * 0.55 + cr(d, 11.0, 23.0) * 0.36 + cr(d, 23.0, 37.0) * 0.24;
+        vec3 s = vec3(b.x, b.y * 1.5, b.z), v = vec3(fb(s * 2.1 + 11.0, 5), fb(s * 2.1 + 47.0, 5), fb(s * 2.1 + 83.0, 5)) - 0.5; float cl = fb(s * 2.6 + v * 2.9, 7); cl = smoothstep(0.24, 0.78, cl);
+        float ve = 0.0, a = 0.62; vec3 q = b * 3.1 + w * 2.4; for (int i = 0; i < 4; i++){ float n = 1.0 - abs(vn3(q) * 2.0 - 1.0); ve = max(ve, pow(n, 7.0) * (a + 0.38)); q = RM * q * 2.1 + 7.3; a *= 0.62; }
+        gl_FragColor = vec4(L, clamp(C, 0.0, 1.0), cl, ve); }` });
+  const q = new T.Mesh(geo, m), sc = new T.Scene(), cam = new T.Camera(); q.frustumCulled = false; sc.add(q);
+  for (let i = 0; i < 6; i++){ u.uF.value = i; R.setRenderTarget(rt, i); R.render(sc, cam); } R.setRenderTarget(null); geo.dispose(); m.dispose();
+  return rt;
+}
+// what kind of world a title is: films are gas giants when they are crowded, else rock, lava, ice or a living world; series are living worlds;
+// animation is painted like a comic; games are built of blocks; shorts and specials are small bodies full of craters
+const M3_KIND = { gas: 0, rock: 1, life: 2, toon: 3, block: 4, moon: 5, lava: 6, ice: 7 };
+function m3KindOf(P, r){
+  const K = M3_KIND, x = r(), pal = (MV_PAL[P.ty] || MV_PAL.film).indexOf(P.col);
+  if (P.ty === 'serie') return K.life; if (P.ty === 'anim') return K.toon; if (P.ty === 'gioco') return K.block; if (P.ty === 'corto' || P.ty === 'speciale') return K.moon;
+  if (P.r > 44 || P.ring) return K.gas;
+  if (pal === 2) return x < 0.55 ? K.ice : K.life; if (pal === 3) return x < 0.6 ? K.lava : K.rock; if (pal === 4) return x < 0.6 ? K.gas : K.rock;
+  return x < 0.55 ? K.rock : x < 0.8 ? K.gas : x < 0.9 ? K.lava : K.life;
+}
+const M3_ATM = [0.5, 0.3, 1, 0.6, 0.35, 0, 0.45, 0.5];
+// the card that holds a sphere, seen in perspective, and where the ray of each pixel meets it
+const M3_CARD = `vec3 card(vec3 C, float r, float k){ vec3 f = C - cameraPosition; float D = length(f); if (D < r * 1.02) return C; f /= D; float s = r * k * D / sqrt(max(D * D - r * r, r * r * 0.02)) * 1.01 + D * 0.0016; vec3 X = normalize(cross(f, abs(f.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), Y = cross(X, f); return C + (X * position.x + Y * position.y) * 2.0 * s; }`;
+const M3_HIT = `vec3 ro = cameraPosition, rd = normalize(vW - ro), oc = ro - vCt.xyz; float r = vCt.w, b = dot(oc, rd); vec3 q = oc - rd * b; float d1 = length(q) / r, cov = clamp((1.0 - d1) / max(fwidth(d1), 1e-5) + 0.5, 0.0, 1.0);
+      float tr = -b - sqrt(max(r * r - dot(q, q), 0.0)); vec3 p = oc + rd * tr, n = normalize(p); float zv = min((viewMatrix * vec4(ro + rd * tr, 1.0)).z, -0.01); gl_FragDepth = clamp((vPz.x * zv + vPz.y) / -zv * 0.5 + 0.5, 0.0, 1.0);`;
+function m3Bodies(W, L, k){
+  const { T, mat, add, common, PL, MO, RI } = k, quad = () => new T.PlaneGeometry(1, 1), rt = W.relief = m3Relief(), uni = { ...common, uMp: { value: rt.texture } };
+  const at = (geo, name, size, n, fn) => { const a = new Float32Array(Math.max(1, n) * size); for (let i = 0; i < n; i++) a.set(fn(i), i * size); const A = new T.InstancedBufferAttribute(a, size); geo.setAttribute(name, A); return A; };
+  const sunOf = o => v3.lerp([1, 1, 1], m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), 0.3);
+  const m = mat({ uniforms: uni, extensions: { derivatives: true, fragDepth: true },
+    vertexShader: `${M3_FOG} ${M3_CARD} uniform float uT; attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute vec3 aStar; attribute vec3 aSun; attribute vec4 aK; attribute vec4 aAx; attribute vec4 aRn;
+      varying vec3 vW; flat varying vec4 vCt; flat varying vec3 vC0; flat varying vec3 vC1; flat varying vec3 vC2; flat varying vec3 vStar; flat varying vec3 vSun; flat varying vec4 vK; flat varying vec4 vAx; flat varying vec3 vRx; flat varying vec3 vM0; flat varying vec3 vM1; flat varying vec4 vRn; flat varying vec3 vPz;
+      void main(){ vec3 C = instanceMatrix[3].xyz; float r = length(instanceMatrix[0].xyz); vW = card(C, r, 1.0); vCt = vec4(C, r); vC0 = aC0; vC1 = aC1; vC2 = aC2; vStar = aStar; vSun = aSun; vK = aK; vAx = aAx; vRn = aRn;
+        vec3 Y = aAx.xyz, X = normalize(cross(vec3(0.31, 0.07, 0.95), Y)), Z = cross(X, Y); float a = aK.y * 6.2832 + uT * aK.z, c = cos(a), s = sin(a); vec3 Rx = c * X + s * Z, Rz = c * Z - s * X; vRx = Rx;
+        float b1 = aK.y * 17.0, b2 = aK.y * 29.0, cb = cos(b1), sb = sin(b1), cg = cos(b2), sg = sin(b2); vec3 A = cb * Y - sb * Rz, B = sb * Y + cb * Rz; vM0 = cg * Rx - sg * A; vM1 = sg * Rx + cg * A;
+        float fd = length(C - cameraPosition); vPz = vec3(projectionMatrix[2][2], projectionMatrix[3][2], 1.0 - exp(-fd * fd * uFog)); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    fragmentShader: `${M3_FOG} ${M3_N3} ${M3_RINGD} uniform samplerCube uMp; uniform float uT; uniform float uBl;
+      varying vec3 vW; flat varying vec4 vCt; flat varying vec3 vC0; flat varying vec3 vC1; flat varying vec3 vC2; flat varying vec3 vStar; flat varying vec3 vSun; flat varying vec4 vK; flat varying vec4 vAx; flat varying vec3 vRx; flat varying vec3 vM0; flat varying vec3 vM1; flat varying vec4 vRn; flat varying vec3 vPz;
+      vec3 M2; vec3 td(vec3 n){ return vec3(dot(vM0, n), dot(vM1, n), dot(M2, n)); }
+      vec3 turn(vec3 n, float a){ vec3 x = vAx.xyz; float c = cos(a), s = sin(a); return n * c + cross(x, n) * s + x * dot(x, n) * (1.0 - c); }
+      void main(){ ${M3_HIT} if (cov < (uBl > 0.5 ? 0.5 : 0.06)) discard;
+        M2 = cross(vM0, vM1); float kd = floor(vK.x + 0.5), sd = vK.y, lat = dot(n, vAx.xyz), al = abs(lat); vec3 t = td(n); float fp = length(fwidth(t)); vec4 x = textureCube(uMp, t);
+        vec3 Ld = normalize(vStar - vCt.xyz - p); float d0 = dot(n, Ld), night = 1.0 - smoothstep(-0.22, 0.08, d0); vec3 C0 = vC0, C1 = vC1, C2 = vC2, alb = C0, em = vec3(0.0), nb = n; vec4 wt = vec4(0.0); float amp = 0.0, gloss = 0.0, cloud = 0.0, toon = 0.0, atm = vAx.w;
+        if (kd < 0.5){ // a giant of gas: bands pulled by the wind, finer and finer, and one great storm
+          vec3 s1 = td(normalize(n + vAx.xyz * lat * 2.6)), s2 = td(normalize(n + vAx.xyz * lat * 8.0)); vec4 a = textureCube(uMp, s1), c = textureCube(uMp, s2);
+          float y = lat * (2.6 + vK.w * 0.9) + (a.b - 0.5) * 0.42 + (c.r - 0.5) * 0.2 + sd * 20.0, b1 = n1(y * 2.2), b2 = n1(y * 6.1 + 4.0);
+          alb = mix(C1, C0, smoothstep(0.26, 0.62, b1)); alb = mix(alb, C2, smoothstep(0.5, 0.92, b1 * 0.6 + b2 * 0.5) * 0.85); alb *= 0.8 + 0.42 * c.b * (0.6 + 0.4 * a.r); alb = mix(alb, C1 * 0.8, smoothstep(0.5, 0.9, c.a) * 0.35);
+          float la = -0.42 + 0.3 * fract(sd * 7.3); vec3 sc = normalize(vRx * cos(la) + vAx.xyz * sin(la)), ea = normalize(cross(vAx.xyz, sc)), no = cross(sc, ea); float ex = dot(n, ea) / (0.2 + 0.16 * fract(sd * 3.1)), ey = dot(n, no) - 0.0, er = length(vec2(ex, (ey) / 0.13)); 
+          float st = (1.0 - smoothstep(0.75, 1.05, er + (x.b - 0.5) * 0.25)) * step(0.0, dot(n, sc)); alb = mix(alb, mix(C2, mix(C1, vec3(0.75, 0.3, 0.2), 0.4), 0.5 + 0.5 * sin(er * 8.0 + (c.b - 0.5) * 5.0 - 1.0)), st * 0.9);
+          alb *= 1.0 - 0.4 * smoothstep(0.62, 1.0, al); wt = vec4(0.0, 0.0, 0.5, 0.0); amp = 0.02; }
+        else if (kd < 1.5){ // rock: lowlands, highlands, canyons, old craters, frost at the poles
+          alb = mix(C1 * 0.6, C0 * 0.92, smoothstep(0.12, 0.5, x.r)); alb = mix(alb, C2 * 0.95, smoothstep(0.55, 0.95, x.r) * 0.75); alb *= (1.0 - 0.5 * smoothstep(0.45, 0.95, x.a)) * (0.72 + 0.56 * x.g) * (0.86 + 0.28 * x.b);
+          float fr = smoothstep(0.82, 0.9, al + (x.r - 0.5) * 0.16) * step(0.45, sd); alb = mix(alb, vec3(0.93, 0.95, 0.98), fr * 0.9); wt = vec4(0.8, 0.75, 0.12, -0.07); amp = 0.09; cloud = smoothstep(0.72, 0.95, x.b) * 0.25; }
+        else if (kd < 2.5){ // a living world: seas, coasts, deserts, forests, snow, clouds, and cities lit in the night
+          float sea = 0.5 + 0.14 * (fract(sd * 5.7) - 0.4), h = x.r - sea, wet = 1.0 - smoothstep(-0.004, 0.008 + fp, h);
+          vec3 oc2 = mix(C1 * vec3(0.4, 0.55, 0.75), C0 * vec3(0.55, 0.8, 0.9), smoothstep(-0.16, 0.0, h)); float m1 = al + (x.b - 0.5) * 0.35;
+          vec3 ld = mix(vec3(0.68, 0.55, 0.35), vec3(0.2, 0.36, 0.15), smoothstep(0.14, 0.34, m1)); ld = mix(ld, vec3(0.12, 0.26, 0.11), (1.0 - smoothstep(0.1, 0.3, al)) * smoothstep(0.35, 0.7, x.a + 0.3 * x.b)); ld = mix(ld, vec3(0.4, 0.38, 0.3), smoothstep(0.55, 0.72, m1)); ld = mix(ld, C0, 0.14);
+          ld = mix(ld, vec3(0.42, 0.37, 0.32), smoothstep(0.2, 0.36, h)); ld = mix(ld, vec3(0.78, 0.69, 0.5), (1.0 - smoothstep(0.0, 0.025, h)) * 0.7); ld = mix(ld, vec3(0.95), smoothstep(0.4, 0.5, h + al * 0.14)); alb = mix(ld, oc2, wet);
+          float ic = smoothstep(0.8, 0.86, al + (x.r - 0.5) * 0.22); alb = mix(alb, vec3(0.92, 0.95, 0.98), ic); gloss = wet * (1.0 - ic); wt = vec4(0.6, 0.0, 0.0, 0.0) * (1.0 - wet); amp = 0.11;
+          float ci = smoothstep(0.0, 0.012, h) * (1.0 - smoothstep(0.08, 0.2, h)) * (1.0 - ic) * smoothstep(0.42, 0.75, x.a + 0.3 * vn3(t * 9.0)); ci *= mix(smoothstep(0.5, 0.72, vn3(t * 85.0)) * 1.5, 0.45, smoothstep(0.004, 0.016, fp));
+          float c1 = textureCube(uMp, td(turn(n, uT * 0.006 + 2.0))).b, c2 = textureCube(uMp, td(turn(normalize(n + Ld * 0.018), uT * 0.006 + 2.0))).b; cloud = smoothstep(0.52, 0.86, c1) * 0.94; alb *= 1.0 - 0.45 * smoothstep(0.52, 0.86, c2) * (1.0 - cloud); em = vec3(1.0, 0.7, 0.36) * ci * night * (1.0 - cloud * 0.8) * 1.5; }
+        else if (kd < 3.5){ // animation: painted like a comic, flat colours with an ink line between them
+          float hh = x.r * 0.75 + x.b * 0.3, f = hh * 5.5 + sd * 3.0, i = floor(f), g = fract(f), w = clamp(fp * 26.0, 0.02, 0.5), ln = smoothstep(0.0, 0.05 + w, min(g, 1.0 - g)); float q1 = mod(i, 4.0);
+          alb = q1 < 0.5 ? C1 * 1.1 : q1 < 1.5 ? C0 : q1 < 2.5 ? C2 : mix(C0, C1, 0.45); alb = mix(alb, C1 * 0.35, (1.0 - ln) * 0.85 * (1.0 - smoothstep(0.02, 0.06, fp)));
+          float c1 = textureCube(uMp, td(turn(n, uT * 0.008 + 1.0))).b; cloud = smoothstep(0.66, 0.68 + fp * 2.0, c1); toon = 1.0; em = C0 * (1.0 - ln) * night * 0.5; }
+        else if (kd < 4.5){ // a game: a world of blocks, with its circuits lit
+          vec3 a = abs(t); vec2 u2; vec3 ax; float mx; if (a.x >= a.y && a.x >= a.z){ mx = a.x; u2 = t.yz / mx; ax = vec3(sign(t.x), 0.0, 0.0); } else if (a.y >= a.z){ mx = a.y; u2 = t.xz / mx; ax = vec3(0.0, sign(t.y), 0.0); } else { mx = a.z; u2 = t.xy / mx; ax = vec3(0.0, 0.0, sign(t.z)); }
+          u2 = atan(u2) * 1.27324; float N = 9.0 + floor(sd * 4.0); vec2 g = u2 * N, i = floor(g) + 0.5, f = fract(g) - 0.5; vec2 cc = tan(i / N / 1.27324); vec3 dc = ax + (a.x >= a.y && a.x >= a.z ? vec3(0.0, cc) : a.y >= a.z ? vec3(cc.x, 0.0, cc.y) : vec3(cc, 0.0));
+          bool ex = a.x >= a.y && a.x >= a.z, ey = !ex && a.y >= a.z; vec2 sg = abs(f.x) > abs(f.y) ? vec2(sign(f.x), 0.0) : vec2(0.0, sign(f.y)), c2 = tan((i + sg) / N / 1.27324); vec3 d2 = ax + (ex ? vec3(0.0, c2) : ey ? vec3(c2.x, 0.0, c2.y) : vec3(c2, 0.0));
+          float st = 6.0, hq = floor(textureCubeLodEXT(uMp, dc, 3.5).r * st + 0.5) / st, h2 = floor(textureCubeLodEXT(uMp, d2, 3.5).r * st + 0.5) / st, rnd = h3(vec3(i, dot(ax, vec3(3.0, 5.0, 7.0)) + floor(sd * 50.0))), px = clamp(fp * N * 1.3, 0.0, 1.0), det = 1.0 - smoothstep(0.3, 0.95, px);
+          float sea = step(hq, 0.34); hq = max(hq, 0.334); h2 = max(h2, 0.334); alb = sea > 0.5 ? mix(C1 * 0.62, C0 * 0.5, 0.25 + 0.25 * sin(uT * 0.8 + rnd * 20.0)) : hq < 0.55 ? mix(C1, C0, 0.55) : hq < 0.72 ? C0 : mix(C2, vec3(1.0), 0.25); alb *= 0.93 + 0.14 * rnd;
+          float ed = max(abs(f.x), abs(f.y)), dh = h2 - hq, up = step(0.01, dh), dn = step(dh, -0.01), nearE = smoothstep(0.12, 0.5, ed), rim = smoothstep(0.4 - px * 0.5, 0.47, ed);
+          alb *= 1.0 - det * (up * nearE * 0.55 + (1.0 - up) * (1.0 - dn) * rim * 0.16 * (1.0 - sea)); alb = mix(alb, C2, dn * rim * det * 0.4); vec3 tv = ex ? vec3(0.0, sg) : ey ? vec3(sg.x, 0.0, sg.y) : vec3(sg, 0.0); nb = normalize(n + (vM0 * tv.x + vM1 * tv.y + M2 * tv.z) * rim * det * (dn - up) * 0.9);
+          float on = step(0.86, rnd) * (1.0 - sea) * (1.0 - smoothstep(0.26, 0.3, ed)); em = mix(C0, vec3(1.0), 0.2) * (on * det + (1.0 - det) * 0.12 * (1.0 - sea)) * (0.75 + 0.25 * sin(uT * 1.3 + rnd * 40.0)) * (0.12 + 0.88 * night) + C0 * dn * rim * det * night * 0.55; gloss = sea * 0.6; }
+        else if (kd < 5.5){ // a small body: craters on craters, dark seas of old lava
+          alb = mix(C1, C0, 0.45 + 0.55 * smoothstep(0.2, 0.8, x.r)); alb *= mix(0.62, 1.0, smoothstep(0.3, 0.62, x.r)) * (0.6 + 0.8 * x.g); alb = mix(alb, C2, smoothstep(0.62, 0.8, x.g) * 0.5); wt = vec4(0.18, 1.35, 0.0, 0.0); amp = 0.1; }
+        else if (kd < 6.5){ // lava: black crust, rivers of fire
+          float cr = smoothstep(0.38, 0.85, x.a + (0.45 - x.r) * 0.35), po = 1.0 - smoothstep(0.0, 0.09, x.r + (x.b - 0.5) * 0.12); alb = mix(vec3(0.1, 0.075, 0.07), C1 * 0.5, smoothstep(0.3, 0.9, x.r)) * (0.7 + 0.6 * x.g); float f = clamp(cr + po, 0.0, 1.0);
+          float ho = f * (0.55 + 0.45 * smoothstep(0.3, 0.8, textureCube(uMp, td(turn(n, 1.3 + uT * 0.004))).b)); em = mix(vec3(0.85, 0.1, 0.01), mix(vec3(1.0, 0.4, 0.06), vec3(1.0, 0.82, 0.36), smoothstep(0.78, 1.0, ho)), smoothstep(0.25, 0.75, ho)) * f * (0.85 + 0.15 * sin(uT * 0.9 + x.b * 12.0)); alb *= 1.0 - f; wt = vec4(0.6, 0.6, 0.0, -0.16); amp = 0.1; cloud = smoothstep(0.7, 1.0, x.b) * 0.12; }
+        else { // ice: a pale shell, long coloured cracks
+          alb = mix(C0 * 0.9, vec3(0.88, 0.94, 0.98), smoothstep(0.15, 0.6, x.r)); alb = mix(alb, mix(C1, vec3(0.5, 0.3, 0.25), 0.35), smoothstep(0.5, 0.95, x.a) * 0.7); alb *= 0.84 + 0.3 * x.g; wt = vec4(0.55, 0.45, 0.0, -0.05); amp = 0.07; gloss = 0.35; }
+        // the relief bends the light; up close, finer grain than the picture holds
+        if (amp > 0.0 && uBl < 0.5){ float nr = 1.0 - smoothstep(0.0016, 0.006, fp), e = max(0.005, fp * 1.2); vec3 T1 = normalize(cross(t, vec3(0.31, 0.91, 0.27))), T2 = cross(t, T1); float h0 = dot(x, wt), hx = dot(textureCube(uMp, t + T1 * e), wt) - h0, hy = dot(textureCube(uMp, t + T2 * e), wt) - h0; vec3 g = (T1 * hx + T2 * hy) / e;
+          if (nr > 0.01 && wt.x + wt.y > 0.1){ float k = 190.0, g0 = vn3(t * k), ee = 0.0016; g += (T1 * (vn3((t + T1 * ee) * k) - g0) + T2 * (vn3((t + T2 * ee) * k) - g0)) / ee * 0.012 * nr; alb *= 1.0 + (vn3(t * 340.0) * 0.6 + g0 * 0.4 - 0.5) * 0.3 * nr; }
+          vec3 nt = normalize(t - g * amp); nb = vM0 * nt.x + vM1 * nt.y + M2 * nt.z; }
+        float w = atm * 0.14, lt = clamp((dot(nb, Ld) + w) / (1.0 + w), 0.0, 1.0) * smoothstep(-0.1 - w, 0.16, d0); if (toon > 0.5) lt = mix(lt, floor(lt * 3.0 + 0.6) / 3.0, 0.8); float lc = clamp((d0 + 0.16) / 1.16, 0.0, 1.0);
+        float sh = 1.0; if (vRn.w > 0.5){ float den = dot(Ld, vRn.xyz), tt = -dot(p, vRn.xyz) / (abs(den) < 0.02 ? 0.02 : den); if (tt > 0.0) sh = 1.0 - 0.82 * ringD(length(p + Ld * tt) / r, sd, 0.02); } lt *= sh; lc *= sh;
+        vec3 amb = vec3(0.055, 0.065, 0.095) * (1.0 + 0.4 * n.y), c; float fill = max(dot(nb, -rd), 0.0); amb += vec3(0.36, 0.375, 0.41) * fill * fill + vec3(0.1, 0.105, 0.12) * fill; c = alb * (vSun * lt * 1.5 + amb); c = mix(c, (toon > 0.5 ? mix(C2, vec3(1.0), 0.6) : vec3(0.97, 0.98, 1.0)) * (vSun * lc * (0.98 + 0.3 * x.r * (1.0 - toon)) + amb), cloud);
+        vec3 H = normalize(Ld - rd); c += vSun * gloss * (1.0 - cloud) * lt * (pow(max(dot(n, H), 0.0), 90.0) * 0.9 + pow(max(dot(n, H), 0.0), 14.0) * 0.12); c = c / (1.0 + 0.2 * c * c); c += em;
+        float mu = max(dot(n, -rd), 0.0), fr = pow(1.0 - mu, 2.6); vec3 ac = kd > 1.5 && kd < 2.5 ? vec3(0.4, 0.66, 1.0) : mix(C0, C2, 0.55); c = mix(c, ac * vSun * (0.06 + 1.05 * smoothstep(-0.25, 0.6, d0)), fr * atm * 0.8); c += vec3(1.0, 0.42, 0.16) * atm * 0.16 * smoothstep(-0.2, 0.02, d0) * (1.0 - smoothstep(0.02, 0.26, d0));
+        if (uBl > 0.5){ gl_FragColor = vec4(em * 0.8 * (1.0 - vPz.z), 1.0); return; }
+        gl_FragColor = vec4(mix(c, uFogC, vPz.z * 0.75), cov); }` });
+  m.alphaToCoverage = true;
+  const seed = p => { const r = p.rr; return r(); };
+  for (const p of PL){ p.rr = mvRng(hashStr('pianeta|' + p.o.s.key + '|' + p.P.title)); p.kd = m3KindOf(p.P, p.rr); p.rn = v3.norm(v3.add(p.n, v3.mul(p.e1, p.P.tilt || 0))); const r = p.rr, a = r() * 6.2832, q = 0.06 + r() * 0.42; p.ax = p.P.ring ? p.rn : v3.norm(v3.add(p.n, [Math.cos(a) * q, 0, Math.sin(a) * q])); p.sd = r(); p.sp = (p.kd === 0 ? 0.1 + r() * 0.08 : 0.035 + r() * 0.05); }
+  const planets = add(new T.InstancedMesh(quad(), m, Math.max(1, PL.length))), G = planets.geometry, n = PL.length;
+  at(G, 'aC0', 3, n, i => m3Rgb(PL[i].P.col[0])); at(G, 'aC1', 3, n, i => m3Rgb(PL[i].P.col[1])); at(G, 'aC2', 3, n, i => m3Rgb(PL[i].P.col[2])); at(G, 'aSun', 3, n, i => sunOf(PL[i].o));
+  at(G, 'aK', 4, n, i => [PL[i].kd, PL[i].sd, PL[i].sp, PL[i].P.bands || 3]); at(G, 'aAx', 4, n, i => [...PL[i].ax, M3_ATM[PL[i].kd]]); at(G, 'aRn', 4, n, i => [...PL[i].rn, PL[i].P.ring ? 1 : 0]); const aS = at(G, 'aStar', 3, n, () => [0, 0, 0]);
+  planets.frustumCulled = false; planets.layers.enable(1); W.planets = planets;
+  // moons: rock and craters, some of ice, each a little different
+  const moons = add(new T.InstancedMesh(quad(), m, Math.max(1, MO.length))), N = MO.length, TI = [[0.8, 0.77, 0.73], [0.74, 0.66, 0.57], [0.7, 0.74, 0.78], [0.83, 0.75, 0.6], [0.62, 0.58, 0.56]];
+  for (const q of MO){ const r = mvRng(hashStr('luna|' + q.p.P.title + '|' + q.i)); q.sd = r(); q.kd = r() < 0.2 ? 7 : 5; q.t = TI[Math.floor(r() * TI.length)]; const a = r() * 6.28; q.ax = v3.norm([Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3]); }
+  at(moons.geometry, 'aC0', 3, N, i => MO[i].t); at(moons.geometry, 'aC1', 3, N, i => v3.mul(MO[i].t, 0.42)); at(moons.geometry, 'aC2', 3, N, i => v3.lerp(MO[i].t, [1, 1, 1], 0.6)); at(moons.geometry, 'aSun', 3, N, i => sunOf(MO[i].p.o));
+  at(moons.geometry, 'aK', 4, N, i => [MO[i].kd, MO[i].sd, 0.05, 0]); at(moons.geometry, 'aAx', 4, N, i => [...MO[i].ax, 0]); at(moons.geometry, 'aRn', 4, N, () => [0, 1, 0, 0]); at(moons.geometry, 'aStar', 3, N, () => [0, 0, 0]);
+  moons.frustumCulled = false; W.moons = moons;
+  // the air around them, lit on the side of the star
+  const hg = quad(); hg.setAttribute('aStar', aS); at(hg, 'aAt', 4, n, i => { const k = PL[i].kd, c = k === 2 ? [0.36, 0.62, 1] : v3.lerp(m3Rgb(PL[i].P.col[0]), m3Rgb(PL[i].P.col[2]), 0.45); return [...c, M3_ATM[k]]; });
+  const halo = add(new T.InstancedMesh(hg, mat({ uniforms: common, transparent: true, depthWrite: false, blending: T.AdditiveBlending, extensions: { derivatives: true },
+    vertexShader: `${M3_FOG} ${M3_CARD} attribute vec3 aStar; attribute vec4 aAt; varying vec3 vW; flat varying vec4 vCt; flat varying vec3 vStar; flat varying vec4 vAt; void main(){ vec3 C = instanceMatrix[3].xyz; float r = length(instanceMatrix[0].xyz); vW = card(C, r, 1.36); vCt = vec4(C, r); vStar = aStar; float fd = length(C - cameraPosition); vAt = vec4(aAt.rgb, aAt.a * exp(-fd * fd * uFog)); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    fragmentShader: `varying vec3 vW; flat varying vec4 vCt; flat varying vec3 vStar; flat varying vec4 vAt; void main(){ vec3 ro = cameraPosition, rd = normalize(vW - ro), oc = ro - vCt.xyz; vec3 q = oc - rd * dot(oc, rd); float l = length(q), d1 = l / vCt.w, fw = fwidth(d1); if (d1 < 0.97) discard;
+      float g = (exp(-(d1 - 1.0) * 26.0) * 0.62 + exp(-(d1 - 1.0) * 8.0) * 0.2) * smoothstep(0.985 - fw, 1.0 + fw, d1) * (1.0 - smoothstep(1.18, 1.34, d1)); float s = smoothstep(-0.45, 0.75, dot(q / l, normalize(vStar - vCt.xyz))); gl_FragColor = vec4(vAt.rgb * g * vAt.a * (0.08 + 0.92 * s), 1.0); }` }), Math.max(1, n)));
+  halo.instanceMatrix = planets.instanceMatrix; halo.frustumCulled = false; W.halo = halo;
+  // rings: hundreds of thin bands with their gap, lit by the star, cut by the shadow of the planet
+  const rings = add(new T.InstancedMesh(new T.RingGeometry(1.3, 2.43, 112), mat({ uniforms: common, transparent: true, depthWrite: false, side: T.DoubleSide, extensions: { derivatives: true },
+    vertexShader: `${M3_FOG} attribute vec3 aC; attribute vec3 aD; attribute vec3 aStar; attribute vec4 aRn; varying vec3 vP; varying float vR; varying float vFog; flat varying vec3 vC; flat varying vec3 vD; flat varying vec3 vS; flat varying vec4 vN; flat varying float vr; void main(){ vec4 w = instanceMatrix * vec4(position, 1.0); vec3 C = instanceMatrix[3].xyz; vr = length(instanceMatrix[0].xyz); vP = w.xyz - C; vS = aStar - C; vC = aC; vD = aD; vN = aRn; vR = length(position.xy); vec4 mv = viewMatrix * w; float fd = length(mv.xyz); vFog = 1.0 - exp(-fd * fd * uFog); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `${M3_FOG} ${M3_N3} ${M3_RINGD} varying vec3 vP; varying float vR; varying float vFog; flat varying vec3 vC; flat varying vec3 vD; flat varying vec3 vS; flat varying vec4 vN; flat varying float vr;
+      void main(){ float fw = fwidth(vR), d = ringD(vR, vN.w, fw); if (d < 0.004) discard; vec3 L = normalize(vS - vP); float al = dot(vP, L); vec3 o = vP - L * al; float sh = al < 0.0 ? smoothstep(0.93, 1.03, length(o) / vr) : 1.0;
+        float li = 0.3 + 0.8 * sqrt(abs(dot(vN.xyz, L))); vec3 c = mix(vD, vC, 0.25 + 0.75 * n1(vR * 6.0 + vN.w * 13.0)) * (0.16 + 1.2 * li * sh); gl_FragColor = vec4(mix(c, uFogC, vFog * 0.8), d * 0.9 * (1.0 - vFog * 0.6)); }` }), Math.max(1, RI.length)));
+  at(rings.geometry, 'aC', 3, RI.length, i => m3Rgb(RI[i].P.col[2])); at(rings.geometry, 'aD', 3, RI.length, i => v3.lerp(m3Rgb(RI[i].P.col[0]), [0.5, 0.45, 0.42], 0.35)); at(rings.geometry, 'aRn', 4, RI.length, i => [...RI[i].rn, RI[i].sd]); W.rS = at(rings.geometry, 'aStar', 3, RI.length, () => [0, 0, 0]);
+  rings.frustumCulled = false; W.rings3 = rings;
+}
+// the star: a skin that boils, brighter in the middle, with darker cells and bright filaments
+function m3Suns(W, L, k){
+  const { T, mat, add, common } = k, n = L.sys.length;
+  const m = mat({ uniforms: { ...common, uMp: { value: null } }, extensions: { derivatives: true, fragDepth: true }, vertexShader: `${M3_FOG} ${M3_CARD} attribute vec4 aCol; varying vec3 vW; flat varying vec4 vCt; flat varying vec4 vCol; flat varying vec3 vPz; void main(){ vec3 C = instanceMatrix[3].xyz; float r = length(instanceMatrix[0].xyz); vW = card(C, r, 1.0); vCt = vec4(C, r); vCol = aCol; float fd = length(C - cameraPosition); vPz = vec3(projectionMatrix[2][2], projectionMatrix[3][2], 1.0 - exp(-fd * fd * uFog)); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    fragmentShader: `${M3_FOG} uniform samplerCube uMp; uniform float uT; uniform float uBl; varying vec3 vW; flat varying vec4 vCt; flat varying vec4 vCol; flat varying vec3 vPz;
+      vec3 ry(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, c * v.z - s * v.x); } vec3 rx(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z); }
+      void main(){ ${M3_HIT} if (cov < (uBl > 0.5 ? 0.5 : 0.06)) discard; if (uBl > 0.5){ gl_FragColor = vec4((vCol.rgb * 0.9 + 0.2) * (1.0 - vPz.z * 0.5), 1.0); return; }
+        float s = vCol.a * 40.0, mu = max(dot(n, -rd), 0.0); vec4 a = textureCube(uMp, ry(rx(n, s), uT * 0.021 + s)), b1 = textureCube(uMp, rx(ry(n, s * 1.7), -uT * 0.027)), g = textureCube(uMp, ry(rx(n * 1.0, s + 1.3 + uT * 0.013), -uT * 0.017));
+        float f = a.b * 0.5 + b1.r * 0.3 + g.b * 0.32, v = max(a.a * b1.b, g.a * a.r); vec3 col = vCol.rgb, hot = mix(vec3(1.0, 0.985, 0.93), col, 0.18), c = mix(col * col * 0.62, col * 1.06, smoothstep(0.22, 0.52, f)); c = mix(c, hot, smoothstep(0.5, 0.86, f) * 0.72); c += hot * v * 0.36; c *= 0.72 + 0.32 * mu; c += col * pow(1.0 - mu, 3.0) * 0.55;
+        gl_FragColor = vec4(mix(c, uFogC, vPz.z * 0.5), cov); }` });
+  m.alphaToCoverage = true; W.sunMat = m;
+  const stars = add(new T.InstancedMesh(new T.PlaneGeometry(1, 1), m, n)); stars.geometry.setAttribute('aCol', new T.InstancedBufferAttribute(new Float32Array(L.sys.flatMap((o, i) => [...m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), (i * 0.618) % 1])), 4));
+  stars.frustumCulled = false; stars.layers.enable(1); W.stars = stars;
 }
 /* ---- the foliage: the leaves of an ash on every sprig (a stalk with its leaflets, drawn by the shader on a folded card), and
    flowers where the crown turns pink. They hang on the same wind as the branches, open when the branch arrives and fall when the tree dies ---- */
@@ -572,8 +736,8 @@ function m3Glow(){
   try {
     const G = M3.G || (M3.G = m3GlowMake()), u = G.u; m3GlowSize(G);
     const pass = (m, tex, low, to, k) => { G.q.material = m; u.uTex.value = tex && tex.texture; u.uLow.value = low && low.texture; const s = low || tex; u.uPx.value.set(1 / s.width, 1 / s.height); u.uK.value = k; R.setRenderTarget(to); R.render(G.sc, G.cam); };
-    const tg = W.tree.geometry, fg = W.foliage && W.foliage.geometry, p = cam.position;
-    W.u.uBl.value = 1; cam.layers.set(1); tg.setDrawRange(0, W.nTrunk); if (fg) fg.instanceCount = W.nFlower; W.planets.layers[m3Near([p.x, p.y, p.z]) < 500 ? 'enable' : 'disable'](1); // the planets cover the light only when you are near them
+    const tg = W.tree.geometry, fg = W.foliage && W.foliage.geometry;
+    W.u.uBl.value = 1; cam.layers.set(1); tg.setDrawRange(0, W.nTrunk); if (fg) fg.instanceCount = W.nFlower;
     R.setClearColor(0, 1); R.setRenderTarget(G.A[0]); R.render(M3.scene, cam); m3GlowBack(); R.setClearColor(0x030308, 1);
     for (let i = 1; i < 6; i++) pass(G.down, G.A[i - 1], null, G.A[i], 1);
     let low = G.A[5]; for (let i = 4; i >= 0; i--){ pass(G.up, G.A[i], low, G.B[i], [0.8, 0.85, 0.9, 0.95, 1][i]); low = G.B[i]; }
@@ -584,7 +748,7 @@ function m3Dispose(){
   const W = M3.W; if (!W) return;
   for (const o of W.objs){ M3.scene.remove(o); o.geometry && o.geometry.dispose(); }
   for (const m of W.mats) m.dispose();
-  if (W.skyTex) W.skyTex.dispose(); if (W.plTex) W.plTex.dispose();
+  if (W.skyTex) W.skyTex.dispose(); if (W.plTex) W.plTex.dispose(); if (W.relief) W.relief.dispose();
   M3.W = null; M3.key = '';
 }
 function m3Ensure(){
@@ -863,7 +1027,7 @@ function m3Frame(now){
     const c = m3Pos(o, t); o.c = c; cur.set(o, c);
     const k = smooth(o.g || 0, (o.g || 0) + 0.05, grow); ign.set(o, k);
     d.position.set(c[0], c[1], c[2]); const dk = o.dk || 0; d.scale.setScalar(Math.max(0.001, o.rs3 * k * (1 - dk))); d.updateMatrix(); W.stars.setMatrixAt(i, d.matrix);
-    gA.aC.array.set(c, i * 3); gA.aS.array[i] = o.rs3 * (o.fixed ? 11 : 8) * (1 + 0.06 * Math.sin(t * 1.3 + i)) * (0.4 + 0.6 * k) * (1 + 3.4 * Math.sin(Math.PI * dk)); gA.aCol.array.set(dk > 0 ? v3.lerp(m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), [1, 0.34, 0.1], Math.min(1, dk * 2)) : m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), i * 3); gA.aA.array[i] = k * (1 + 0.8 * Math.sin(Math.PI * clamp((grow - (o.g || 0)) / 0.12, 0, 1))) * (1 - 0.72 * dk + 1.4 * Math.sin(Math.PI * dk));
+    gA.aC.array.set(c, i * 3); gA.aS.array[i] = o.rs3 * (o.fixed ? 11 : 8) * (1 + 0.06 * Math.sin(t * 1.3 + i)) * (0.4 + 0.6 * k) * (1 + 3.4 * Math.sin(Math.PI * dk)); gA.aCol.array.set(dk > 0 ? v3.lerp(m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), [1, 0.34, 0.1], Math.min(1, dk * 2)) : m3Rgb(o.s.col.length === 7 ? o.s.col : '#ffd9a8'), i * 3); gA.aA.array[i] = k * (W.relief ? 0.3 + 0.7 * smooth(6, 34, v3.len(v3.sub([M3.cam.position.x, M3.cam.position.y, M3.cam.position.z], c)) / o.rs3) : 1) * (1 + 0.8 * Math.sin(Math.PI * clamp((grow - (o.g || 0)) / 0.12, 0, 1))) * (1 - 0.72 * dk + 1.4 * Math.sin(Math.PI * dk));
   });
   W.stars.instanceMatrix.needsUpdate = true;
   // the six Stones and the comets' heads share the glows
@@ -900,9 +1064,9 @@ function m3Frame(now){
     const pp = curP[p.i], kf = fly ? fly(p.o) : 1, m = W.mtx, sc = p.r3 * smooth(0.6, 1, kf) * (1 - (p.o.dk || 0));
     const n = v3.norm(v3.add(p.n, v3.mul(p.e1, p.P.tilt || 0))), e1 = v3.norm(v3.cross([0.2, 0.9, 0.1], n)), e2 = v3.cross(n, e1);
     m.set(e1[0] * sc, e2[0] * sc, n[0] * sc, pp[0], e1[1] * sc, e2[1] * sc, n[1] * sc, pp[1], e1[2] * sc, e2[2] * sc, n[2] * sc, pp[2], 0, 0, 0, 1);
-    W.rings3.setMatrixAt(i, m);
+    W.rings3.setMatrixAt(i, m); if (W.rS) W.rS.array.set(cur.get(p.o), i * 3);
   });
-  W.planets.instanceMatrix.needsUpdate = true; W.moons.instanceMatrix.needsUpdate = true; W.rings3.instanceMatrix.needsUpdate = true; pS.needsUpdate = true; mS.needsUpdate = true;
+  W.planets.instanceMatrix.needsUpdate = true; W.moons.instanceMatrix.needsUpdate = true; W.rings3.instanceMatrix.needsUpdate = true; if (W.rS) W.rS.needsUpdate = true; pS.needsUpdate = true; mS.needsUpdate = true;
   W.cur = cur;
   // bridges between the moving systems
   const bp = W.brPos, NB = W.NB;

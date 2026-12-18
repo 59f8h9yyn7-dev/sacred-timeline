@@ -37,12 +37,15 @@ Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doom
 - Rami What If dell'utente: `doc.rami[] = {id, an: logo da cui si stacca, ox, x, dx, dy, c, t, d, ch: [idFascicolo o '=nome']}`; gesto: tieni premuta la linea 616 (o pizzicala) e tira. La potatura della TVA è solo in `stl-rami-v1` sul telefono: non cancella mai niente, e con la leva giù non arriva.
 - `app/ddmondi-<n>.js` (stato `IW`, arriva insieme a `mondi`): Cuore dei Mondi nel tronco (strapparlo = `ddSet(1)`, rimetterlo = `ddSet(0)`), «Riavvolgi le Incursioni» (`iwOpen`, `IW.w` 0–1, ordine in `IW.t`), detriti = personaggi degli universi distrutti (`DEAD_UNI`), l'altra Terra nel cielo del 616 e dell'828 con la caduta (`iwOther`, `iwFall`), cielo rosso del Mondo 616. Si aggancia a `M3_PRE`, `M3_POST`, `M3_BUILT`, `M3_TAP`, `G6_PRE`, `G6_BUILT` in `app/mondi-<n>.js`; l'albero muore con `uDead`, ogni sistema con `o.dk`.
 
-## L'albero del multiverso 3D (dicembre 2026, prima tappa della grafica nuova)
-L'utente ha scelto l'ordine: albero (fatto), poi pianeti dei sistemi (oggi sfere lisce 18×12 senza superficie), globo (i tasselli NASA 16K `data/world/earth/t-v1-*` ci sono ma non sono usati), città.
+## L'albero e i pianeti del multiverso 3D (dicembre 2026, grafica nuova)
+L'utente ha scelto l'ordine: albero (fatto, v27), pianeti dei sistemi (fatto, v28), poi globo (i tasselli NASA 16K `data/world/earth/t-v1-*` ci sono ma non sono usati), città.
 - Qualità sul telefono: `M3_Q[M3.lite]` pixel per punto (1,6 con bordi morbidi), `M3.up` = 1 sale a 2 dopo 5 s di fotogrammi veloci, -1 = provato e tolto; sotto i 25 fps scende (`M3.slow`). Dopo una chiusura con il 3D aperto (`stl-3d-crash` ≥ 1) torna il disegno leggero di prima: `full` falso = niente corteccia (`BARK`), foglie (`m3Foliage`) e bagliore (`m3Glow`). Per vederlo: `stl-3d-crash` = 1.
 - Corteccia: nello shader dell'albero, coordinate `aBk` = (attorno in celle, lungo, numero di celle, 1 legno / 0 filo di luce) da `m3Tube(…, {w, gn, cell})`; il numero di celle va arrotondato nello shader. Linfa nelle crepe, braci con `uDead`.
 - Foglie e fiori: carte istanziate, i fiori per primi (`W.nFlower`); stanno lontane da ogni sistema (`W.clear`), si aprono con `uGrow`, cadono con `uDead`, si scostano davanti all'universo scelto (`uFo`, `uFoK`).
 - Bagliore: ciò che è sul livello 1 ridisegnato a metà misura con `uBl` = 1, sfocato in 6 passi e steso sopra. Un materiale nuovo sul livello 1 deve leggere `uBl`.
+- Pianeti, lune, stelle (`m3Bodies`, `m3Suns`): non sono sfere ma carte di due triangoli dove lo shader trova il punto della sfera (`M3_CARD`, `M3_HIT`, profondità vera con `gl_FragDepth`). Il rilievo è uno solo per tutti, dipinto una volta all'apertura su un cubo (`m3Relief`: r terre, g crateri, b nuvole, a venature) e girato in modo diverso per ogni pianeta.
+- Il tipo di mondo viene dal titolo (`m3KindOf`, `M3_KIND`): serie = mondo vivo (mari, nuvole, città di notte), animazione = fumetto, videogioco = blocchi, corti e speciali = crateri, film = gas se grande o con anelli, altrimenti roccia, lava, ghiaccio o mondo vivo. I colori restano quelli di `MV_PAL`. Nelle prove `M3.W.PL[i].kd` dice il tipo.
+- Anelli con l'ombra del pianeta (`ringD`, la stessa funzione fa l'ombra degli anelli sul pianeta), aria attorno (`W.halo`), asteroidi come sassi. Con `full` falso restano le sfere di prima.
 - `m3Fog`: la nebbia si apre da lontano (schermo verticale). `m3Nap`: sul telefono l'albero lascia la memoria mentre è aperto il Mondo 616.
 
 ## Provare in locale
