@@ -22,6 +22,8 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 ## Convenzioni della mappa
 - Nomi come appaiono in quel titolo; alias in grafia ufficiale (Peter Parker/Spider-Man); "(imaginary)" per visioni; alias metà italiani in italiano (Ciclope, Mystica).
 - Etichette universo (`U-616`, chip verticali) attaccate al loro ramo; parentesi dei rami chiuse sul bordo del proprio elenco; gradini della linea 616 centrati tra i loghi.
+- I rami non si incrociano mai. Un elenco sopra il logo ha i protagonisti in fondo (vicino al logo), uno sotto li ha in cima: se un titolo cambia lato l'elenco va ribaltato (testo, `idx`, righe in `ap`, `lhs`).
+- Titoli fuori dal 616 con un ramo loro (scelta dell'utente, 20/12/2026): X-Men '97 in coda al ramo 92131, che dal 1997 scende, passa sotto il ramo Fox e risale; Your Friendly Neighborhood Spider-Man su 86445; Marvel Zombies resta 2149 (le fonti dicono 89521, ma l'utente si aspetta Headpool nelle prossime stagioni).
 
 ## Doomsday (dicembre 2026)
 Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doomsday» (`1f3f6e53-a245-4df1-947a-f732d48e7b85`, raccolta `scelte`): 38 scelte il 17/12/2026.
