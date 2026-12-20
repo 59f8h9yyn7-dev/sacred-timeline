@@ -23,7 +23,9 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 - Nomi come appaiono in quel titolo; alias in grafia ufficiale (Peter Parker/Spider-Man); "(imaginary)" per visioni; alias metà italiani in italiano (Ciclope, Mystica).
 - Etichette universo (`U-616`, chip verticali) attaccate al loro ramo; parentesi dei rami chiuse sul bordo del proprio elenco; gradini della linea 616 centrati tra i loghi.
 - I rami non si incrociano mai. Un elenco sopra il logo ha i protagonisti in fondo (vicino al logo), uno sotto li ha in cima: se un titolo cambia lato l'elenco va ribaltato (testo, `idx`, righe in `ap`, `lhs`).
-- Titoli fuori dal 616 con un ramo loro (scelta dell'utente, 20/12/2026): X-Men '97 in coda al ramo 92131, che dal 1997 scende, passa sotto il ramo Fox e risale; Your Friendly Neighborhood Spider-Man su 86445; Marvel Zombies resta 2149 (le fonti dicono 89521, ma l'utente si aspetta Headpool nelle prossime stagioni).
+- Ogni ramo è una verticale dalla linea bianca e poi una riga **dritta**, senza salite né discese (richiesta dell'utente, 20/12/2026); i gradini sono solo della linea 616.
+- Titoli fuori dal 616 con un ramo loro (20/12/2026): 92131 (X-Men e Spider-Man anni '90 + X-Men '97) è la riga più in basso, sotto il ramo Fox; Your Friendly Neighborhood Spider-Man (86445, anche la stagione 2) sta sopra la linea bianca; Marvel Zombies e i tre speciali (2027, 2028, 2029) sotto. Zombies resta 2149 (le fonti dicono 89521, ma l'utente si aspetta Headpool nelle prossime stagioni).
+- Linea 616: 100 tra un logo e l'altro, sempre; l'unico spazio più largo (183) è il 2009, senza uscite MCU. Un titolo nuovo su un altro ramo va alla x della sua data di uscita, tra i due titoli del 616 che la precedono e la seguono, dalla parte giusta della scritta dell'anno; non deve aprire buchi nella 616.
 
 ## Doomsday (dicembre 2026)
 Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doomsday» (`1f3f6e53-a245-4df1-947a-f732d48e7b85`, raccolta `scelte`): 38 scelte il 17/12/2026.
