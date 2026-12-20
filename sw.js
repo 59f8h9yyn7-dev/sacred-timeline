@@ -1,5 +1,5 @@
 // Sacred Timeline — offline cache. Cambiare VERSION a ogni aggiornamento dell'app.
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CORE = `core-${VERSION}`, RUN = 'run';
 const PRE = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.module.min.js', `app/mondi-${VERSION.slice(1)}.js`, `app/doomsday-${VERSION.slice(1)}.js`, `app/ddmondi-${VERSION.slice(1)}.js`, `app/terre-${VERSION.slice(1)}.js`, `app/archivio-${VERSION.slice(1)}.js`, 'app/terra-v1.webp', 'app/notte-v1.webp', 'th/mini.webp', 'th/mini2.webp', 'th/mini3.webp', 'data/map.json', 'data/chrono.json', 'data/cards.json', 'data/testimoni.json', 'data/offline.json', 'sky/sky.json', 'icons/marvel-192.png', 'data/world/index.json', 'data/luoghi616.json', 'data/catalogo616.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CORE).then(c => Promise.all(PRE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
