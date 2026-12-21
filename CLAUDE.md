@@ -21,6 +21,7 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 
 ## Convenzioni della mappa
 - Nomi come appaiono in quel titolo; alias in grafia ufficiale (Peter Parker/Spider-Man); "(imaginary)" per visioni; alias metà italiani in italiano (Ciclope, Mystica).
+- Mai il solo alias (richiesta dell'utente, 21/12/2026): sempre `Nome civile/Alias` (Tony Stark/Iron Man), in ogni titolo nuovo; da solo resta solo chi ha un nome unico (Thor, Groot, Gamora) o un'identità non detta da quel titolo. Una lista con nomi più lunghi va allargata (`w`, `x` e `pos` in Cronologia), altrimenti il testo viene tagliato.
 - Etichette universo (`U-616`, chip verticali) attaccate al loro ramo; parentesi dei rami chiuse sul bordo del proprio elenco; gradini della linea 616 centrati tra i loghi.
 - I rami non si incrociano mai. Un elenco sopra il logo ha i protagonisti in fondo (vicino al logo), uno sotto li ha in cima: se un titolo cambia lato l'elenco va ribaltato (testo, `idx`, righe in `ap`, `lhs`).
 - Ogni ramo è una verticale dalla linea bianca e poi una riga **dritta**, senza salite né discese (richiesta dell'utente, 20/12/2026); i gradini sono solo della linea 616.
