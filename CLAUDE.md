@@ -26,6 +26,7 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 - I rami non si incrociano mai. Un elenco sopra il logo ha i protagonisti in fondo (vicino al logo), uno sotto li ha in cima: se un titolo cambia lato l'elenco va ribaltato (testo, `idx`, righe in `ap`, `lhs`).
 - Ogni ramo è una verticale dalla linea bianca e poi una riga **dritta**, senza salite né discese (richiesta dell'utente, 20/12/2026); i gradini sono solo della linea 616.
 - Titoli fuori dal 616 con un ramo loro (20/12/2026): 92131 (X-Men e Spider-Man anni '90 + X-Men '97) è la riga più in basso, sotto il ramo Fox; Your Friendly Neighborhood Spider-Man (86445, anche la stagione 2) sta sopra la linea bianca; Marvel Zombies e i tre speciali (2027, 2028, 2029) sotto. Zombies resta 2149 (le fonti dicono 89521, ma l'utente si aspetta Headpool nelle prossime stagioni).
+- La linea 616 scende sotto il logo dei titoli ambientati quasi tutti altrove: What If e Deadpool & Wolverine (richiesta dell'utente, 21/12/2026).
 - Linea 616: 100 tra un logo e l'altro, sempre; l'unico spazio più largo (183) è il 2009, senza uscite MCU. Un titolo nuovo su un altro ramo va alla x della sua data di uscita, tra i due titoli del 616 che la precedono e la seguono, dalla parte giusta della scritta dell'anno; non deve aprire buchi nella 616.
 
 ## Doomsday (dicembre 2026)
