@@ -2,7 +2,7 @@
 /* Sacred Timeline — Avengers: Doomsday. Script classico: usa le variabili di index.html e si carica da solo dopo la mappa (needApp('doomsday')).
    1 chi cade, chi è prigioniero, chi è su Battleworld · 2 la leva · 3 la mappa · 4 la corda di Battleworld · 5 la cenere dei rami ·
    6 la ragnatela · 7 «inginocchiati» · 8 i fascicoli · 9 il motore grafico · 10 sala dei trofei, Battleworld, le facce di Stark ·
-   11 l'apertura · 12 il pannello Vista. Chi è caduto, prigioniero o su Battleworld lo dicono i fascicoli (stato e nota di Doomsday), non questo file. */
+   11 il portale e la mappa che si piega · 12 il pannello Vista. Chi è caduto, prigioniero o su Battleworld lo dicono i fascicoli (stato e nota di Doomsday), non questo file. */
 
 /* ================= 1. who falls, who is a prisoner, who lives on Battleworld: read from the dossiers ================= */
 const DDKEY = 'stl-doomsday-v1', DD_T = 'Avengers: Doomsday', SW_T = 'Avengers: Secret Wars';
@@ -566,17 +566,6 @@ vec4 planet(vec2 p,vec3 C,float sp,float ti,float md,vec3 L,vec2 dir,float heat)
  c+=at*pow(1.-n.z,3.)*(.15+lit*.9);return vec4(c,S(1.+px,1.-px,d));}
 `;
 const DG_FS = {
-  inc: DG_PLANET + `uniform vec3 A,B;uniform float sA,sB,X,F;
-void main(){vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y),ab=B.xy-A.xy;float dl=length(ab),gp=dl-A.z-B.z;vec2 dir=ab/dl,sd=vec2(-dir.y,dir.x),mid=A.xy+dir*(A.z+gp*.5);
- float md=length(p-mid),nb=fb(p*1.5+vec2(T*.02,0)+fb(p*2.6-T*.015)*.9);vec3 c=star(p+.5)*(1.-.55*X);
- c+=vec3(.95,.13,.06)*X*(.12+nb*nb*1.6)*exp(-md*.95)+vec3(1.,.42,.2)*X*X*exp(-md*3.6)*.8;
- vec4 b=planet(p,B,sB,-.25,1.,normalize(vec3(-.55,.5,.55)),-dir,X*X);c=mix(c,b.rgb,b.a)+b.rgb*(1.-b.a);
- vec4 a=planet(p,A,sA,.35,0.,normalize(vec3(.5,.75,.5)),dir,X*X);c=mix(c,a.rgb,a.a)+a.rgb*(1.-a.a);
- float s=dot(p-A.xy,dir),l=dot(p-A.xy,sd),w0=gp+.16;for(int i=0;i<5;i++){float fi=float(i),k=floor(T*(7.+fi))+fi*17.;if(h1(vec2(k,fi))>.12+X*.75)continue;float of=(h1(vec2(k,3.))-.5)*.75,cu=of*of*.55,u=(s-A.z+cu)/(w0);if(u<-.05||u>1.05)continue;
-  float e=sin(3.14159*clamp(u,0.,1.)),y=of+((ns(vec2(s*22.,k))-.5)*.16+(ns(vec2(s*70.,k))-.5)*.05)*e,g=abs(l-y);c+=mix(vec3(1.,.55,.4),vec3(.5,1.,.75),step(.5,h1(vec2(k,9.))))*(.0016/(g+.0012)+.012/(g+.05))*X*(.5+.5*e);}
- for(int i=0;i<3;i++){float fi=float(i);vec2 q=ro(fi*1.3+T*.015)*(p-mid)*(9.+7.*fi)+vec2(T*.12*(1.+fi),T*.05),id=floor(q),g=fract(q)-.5;float h=h1(id+fi*7.);if(h<.74)continue;g=ro(T*(h-.86)*9.+h*40.)*(g-(vec2(h1(id+2.),h1(id+4.))-.5)*.5);
-  float sz=.05+.13*h1(id+9.),k=S(.02,.0,max(abs(g.x)-sz,abs(g.y)-sz*.62))*S(.75,.25,md)*X;c=mix(c,mix(vec3(.05,.025,.02),vec3(.95,.34,.16),S(-.6,.7,g.x/sz))*(.35+.65*h1(id+5.)),k);}
- c=1.-exp(-c*1.5);c=mix(c,vec3(1.,.96,.9),F);gl_FragColor=vec4(c,1);}`,
   solo: DG_PLANET + `uniform vec3 A;uniform float sA,ti,md,X,Z,Gr;uniform vec2 V;
 void main(){vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y);vec3 c=star(p+.5)*Z;float d=length(p-A.xy);c+=vec3(.8,.1,.05)*X*exp(-d/(A.z+.2+Gr)*1.3)*.5;
  if(d<A.z*1.6){vec4 a=planet(p,A,sA,ti,md,normalize(vec3(-.4,.35,.75)),V,X);c=mix(c,a.rgb,a.a)+a.rgb*(1.-a.a);}gl_FragColor=vec4(1.-exp(-c*1.5),1);}`,
@@ -848,129 +837,6 @@ stark: { t: 'Le facce di Stark', h: 'Fai girare il tamburo col dito', flat: 1,
   up(S, p){ const r = S.rect; if (p.mv < 9){ if (r && p.x > r[0] && p.x < r[0] + r[2] && p.y > r[1] && p.y < r[1] + r[3]){ const ci = S.F[S.k].ci; ddPlayEnd(); openCard(ci, true); return; } S.v = 0.9; } else if (Math.abs(S.v) < 1.6) S.v = Math.sign(S.v || 1) * 1.6; S.hint(this.h); } },
 };
 
-/* ================= 11. the opening: the Incursion (M01). The second Earth comes down; a finger can hold it, drag it, throw it ================= */
-async function ddIncursione(I){ // I = P1.intro, with its black screen already there
-  const el = I.el, g = ddMk(2, 2); el.insertBefore(g, el.firstChild); const gl = new DdGl(g); await gl.terra(); if (I.done){ gl.free(); return; }
-  const S = { g: 0.85, v: 0, ph: 0, f: 0, t: 0, q: COARSE ? 0.8 : 1, n: 0, ac: 0, last: performance.now(), w: innerWidth, h: innerHeight, wait: 0 }, cap = $('.in-cap', el), say = s => { cap.classList.remove('on'); setTimeout(() => { if (!I.done){ cap.textContent = s; cap.classList.toggle('on', !!s); } }, 220); };
-  const fit = () => { const d = Math.min(devicePixelRatio || 1, 2) * S.q; S.w = innerWidth; S.h = innerHeight; g.width = Math.round(S.w * d); g.height = Math.round(S.h * d); }; fit(); I.stop = () => { try { gl.free(); } catch {} };
-  const wash = document.createElement('div'); wash.style.cssText = 'position:absolute;inset:0;background:#fff6eb;opacity:0;pointer-events:none'; el.insertBefore(wash, cap);
-  let dn = null; const ok = e => !e.target.closest('button');
-  el.style.touchAction = 'none'; el.addEventListener('pointerdown', e => { if (ok(e) && S.ph === 0){ dn = e.clientY; S.lv = 0; S.lx = e.clientX; } }); el.addEventListener('pointermove', e => { if (dn == null || S.ph) return; const P = S.h > S.w, m = P ? e.clientY - dn : S.lx - e.clientX; dn = e.clientY; S.lx = e.clientX; S.lv = S.lv * 0.6 + 0.4 * m / Math.min(S.w, S.h) / 0.016; S.g = clamp(S.g - m / Math.min(S.w, S.h) * 0.9, 0, 1.1); }); const up = () => { if (dn != null){ dn = null; S.v = clamp((S.lv || 0) * 0.5, 0, 1.6); } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  setTimeout(() => say('Due Terre. Una deve cadere.'), 500);
-  const ready = () => revealed && frameMiss === 0;
-  const snap = () => { // the screen as it is under the opening: the map and the bar
-    const d = Math.min(devicePixelRatio || 1, 2), c = ddMk(Math.round(S.w * d), Math.round(S.h * d)), x = c.getContext('2d'); x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--hull') || '#131011'; x.fillRect(0, 0, c.width, c.height); const r = stageRect; x.drawImage(mapC, r.left * d, r.top * d, r.width * d, r.height * d); x.drawImage(fxC, r.left * d, r.top * d, r.width * d, r.height * d); return c; };
-  const frame = n => {
-    if (I.done) return; requestAnimationFrame(frame); const real = (n - S.last) / 1000; S.last = n; if (++S.n > 6){ S.ac = S.ac * 0.92 + real * 0.08; if (S.n > 24 && S.ac > 0.027 && S.q > 0.4){ S.q *= 0.8; S.n = 8; S.ac = 0.016; fit(); } }
-    const dt = Math.min(0.05, Math.max(0.001, real)), P = S.h > S.w, mm = Math.min(S.w, S.h); S.t += dt; const t = S.t;
-    if (S.ph === 0){
-      const X = clamp(1 - S.g / 0.85, 0, 1); if (dn == null){ S.v = Math.max(S.v, 0) + (0.05 + 0.24 * X * X) * dt; S.g -= S.v * dt; } else S.v = 0.02;
-      if (S.g < 0.075 && !ready()){ S.wait += real; S.g = 0.075 - Math.min(0.015, S.wait * 0.004); S.v = 0.1; if (S.wait > 12) return introEnd(true); }
-      const H = S.h / mm / 2, W = S.w / mm / 2, A = P ? [-0.22, -H + 0.16, 0.74] : [-W * 0.42, -0.5, 0.72], d = P ? [0.3, 0.954] : [0.86, 0.51], r = P ? 0.62 : 0.6, l = A[2] + r + S.g, B = [A[0] + d[0] * l, A[1] + d[1] * l, r], sh = ddS(0.75, 1, X) * 0.012; A[0] += Math.sin(t * 71) * sh; B[1] += Math.cos(t * 63) * sh;
-      gl.draw('inc', { T: t, A, B, sA: t * 0.05 + 3.4, sB: 1 - t * 0.045, X: X * X * (3 - 2 * X) * 0.96 + 0.04, F: ddS(0.06, 0, S.g) * 0.9, D: 'D', N: 'N' });
-      if (S.g <= 0){ S.ph = 1; S.f = 0; say(''); try { gl.tex('Z', snap()); } catch (e){ return introEnd(true); } S.m = ddShards(gl, 0.5, 0.42, S.h / S.w, 130); if (navigator.vibrate) navigator.vibrate(60); }
-    } else {
-      S.f += dt; const k = 1.15 * Math.pow(1 - clamp((S.f - 0.2) / 2.5, 0, 1), 1.7); gl.draw('solo', { T: t, A: [0, 0.1, 0], X: 1.6 * k, Gr: 0.5, Z: 1, V: [0, 1], D: 'D', N: 'N' }); gl.draw('scheg', { I: 'Z', Ia: S.w / S.h, Q: S.h / S.w, K: k + 0.0001, Cr: k > 0.004 ? 9 : 0, H: [0.5, 0.42], Md: 1, Ti: [0, 0], T: t }, S.m, true); wash.style.opacity = 1 - ddS(0.05, 0.9, S.f);
-      if (S.f > 2.75 && !I.out){ I.out = true; el.classList.add('out', 'fast'); setTimeout(() => introEnd(false), 360); }
-    }
-  };
-  S.last = performance.now(); requestAnimationFrame(frame);
-}
-
-/* ================= 11·2. the opening: inside the capsule (M04). You look out of the porthole at what is left of Terra-1438; then the glass gives way ================= */
-Object.assign(DG_FS, {
-  cspa: DG_PLANET + `uniform vec3 A,B;uniform vec2 E;uniform float X;
-void main(){vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y)-E,ab=B.xy-A.xy;float dl=length(ab);vec2 dir=ab/dl,K=A.xy+dir*A.z*.86;float kd=length(p-K),nb=fb(p*2.1+vec2(T*.015,0)+fb(p*3.4-T*.02)*.9);
- vec3 c=star(p*1.1+.5)*.8;c+=vec3(.85,.14,.05)*(.05+nb*nb*1.5)*exp(-kd*1.15)+vec3(1.,.5,.22)*exp(-kd*3.4)*1.1;
- float an=atan(p.y-K.y,p.x-K.x),ry=pow(ns(vec2(an*5.,T*.12)),3.)+.6*pow(ns(vec2(an*17.+9.,T*.2)),4.);c+=vec3(1.,.55,.25)*ry*exp(-kd*2.6)*1.5;
- vec4 b=planet(p,B,1.-T*.03,-.25,1.,normalize(vec3(-.5,.4,.6)),-dir,1.6);c=mix(c,b.rgb,b.a)+b.rgb*(1.-b.a);
- vec4 a=planet(p,A,T*.035+3.4,.35,0.,normalize(vec3(.5,.6,.5)),dir,1.8);float f=dot((p-A.xy)/A.z,dir),q=fb((p-A.xy)/A.z*5.+3.),bt=S(.42,.62,f*.8+(q-.5)*.75);a.rgb=mix(a.rgb,vec3(2.4,1.1,.4)*(.5+q*1.6)+S(.6,.95,f)*1.5,bt*a.a);c=mix(c,a.rgb,a.a)+a.rgb*(1.-a.a);
- float rg=abs(length((p-K)*vec2(1.,1.9))-X);c+=vec3(1.,.72,.5)*S(.035,.0,rg)*.28*exp(-X*.9);c+=vec3(1.,.86,.66)*(.02/(kd*kd*9.+.03));
- gl_FragColor=vec4(1.-exp(-c*1.35),1);}`,
-  csas: `varying vec3 n,w;varying vec2 k;
-void main(){vec3 N=normalize(n);float g=f3(w*7.),bk=pow(max(0.,-N.z*.8+N.y*.25+N.x*.2),1.2),rm=pow(1.-abs(N.z),2.5);vec3 a=mix(vec3(.2,.16,.14),vec3(.42,.4,.4),g);if(k.y>.62)a=mix(vec3(.16,.17,.19),vec3(.5,.5,.5),step(.5,fract(w.x*9.))*step(.4,fract(w.y*7.)));
- vec3 c=a*(vec3(1.,.5,.24)*(bk*1.6+rm*1.2)+vec3(.35,.5,.6)*max(0.,N.z)*.34);float h=1.-abs(2.*n3(w*5.)-1.);if(k.y<.3)c+=vec3(3.,.9,.2)*pow(h,14.)*.9;
- c=mix(c,vec3(.5,.16,.07),S(5.,40.,k.x)*.75);gl_FragColor=vec4(1.-exp(-c*1.6),1);}`,
-  cobl: `uniform vec2 E;uniform float Zm,Fl,Cr;uniform sampler2D K,L;
-void main(){vec2 p=(gl_FragCoord.xy-.5*R)/min(R.x,R.y)/Zm,cf=E*.23,cb=E*.36;float rf=length(p-cf),rb=length(p-cb),px=1.5/(min(R.x,R.y)*Zm),RF=.445,RB=.385;vec2 q=p-cf;float an=atan(q.y,q.x);vec3 fire=vec3(1.,.48,.2);
- if(rf<RF&&rb<RB){vec2 u=(p-cb)/RB*.5+.5;vec4 k=texture2D(K,vec2(u.x,1.-u.y));float ed=S(RB-.05,RB,rb),gl=(S(.035,.0,abs(p.x*.8-p.y*.55+.12))*.05+S(.012,.0,abs(p.x*.8-p.y*.55+.2))*.04)*S(RB,RB-.1,rb),fo=ed*(.25+.2*fb(p*9.));vec3 c=vec3(.75,.9,1.)*gl+vec3(.8,.9,.95)*k.a*(.75+Cr)+vec3(.3,.22,.2)*fo;gl_FragColor=vec4(c,clamp(fo+k.a*.35+S(RB-.008,RB,rb)*.6,0.,1.));return;}
- vec3 c;float br=fb(vec2(an*60.,length(q)*9.));
- if(rf<RF){float d=S(RB,RF,rb),s=dot(normalize(p-cb),normalize(vec2(.35,-.8)));c=vec3(.1,.105,.11)*(.6+.5*br);c+=fire*pow(max(0.,s*.5+.5),2.)*(1.-d)*(.55+Fl);c*=.55+.6*d;c+=vec3(.4,.45,.5)*S(.012,.0,abs(d-.5))*.12;}
- else{vec2 w=p*vec2(1.,1.);float gr=fb(w*vec2(3.,90.))*.5+fb(w*40.)*.25;c=vec3(.145,.15,.155)*(.62+.6*gr);float y=abs(w.y-cf.y),x=w.x-cf.x;for(int i=0;i<3;i++){float l=.62+.3*float(i);c*=1.-.65*S(.004,.0,abs(y-l));c+=.05*S(.003,.0,abs(y-l-.006));vec2 rv=vec2((fract((x+.03)*8.)-.5)/8.,y-l-.035);float r=length(rv);c=mix(c,vec3(.2)+.25*S(.006,-.006,rv.y*sign(w.y-cf.y)+rv.x),S(.0085,.0065,r));c*=1.-.5*S(.004,.0,abs(r-.0095));}
-  if(rf<RF+.075){float t=(rf-RF)/.075;c=vec3(.21,.215,.22)*(.7+.4*br)*(1.2-.7*t);c+=S(.1,.0,abs(t-.08))*.16;float ba=(fract(an/6.28318*16.)-.5)*6.28318/16.*(RF+.038),r=length(vec2(ba,rf-RF-.038));c=mix(c,vec3(.12),S(.0155,.0135,r));c=mix(c,vec3(.34,.34,.33)*(.7+.6*S(.01,-.01,q.y*.02+ba)),S(.0115,.0095,r));c*=1.-.55*S(.0025,.0,abs(ba))*step(r,.009);c*=1.-.5*S(.06,.0,1.-t)*.8;}
-  else c*=.75+.25*S(.0,.07,rf-RF-.075);
-  c+=fire*exp(-(rf-RF)*5.5)*(.05+.1*Fl)*(.6+.4*gr);c*=.55+.5*S(1.25,.1,rf);
-  vec2 l=(p-cf-vec2(0.,-.615))/vec2(.62,.155)+.5;if(l.x>0.&&l.x<1.&&l.y>0.&&l.y<1.){vec4 t=texture2D(L,vec2(l.x,1.-l.y));c=mix(c,t.rgb*(.55+.35*gr),t.a);}
-  float al=.5+.5*sin(T*4.6),ld=length(p-cf-vec2(.375,.6)),lm=S(.026,.022,ld);c=mix(c,vec3(.25,.03,.02)+vec3(1.,.16,.08)*al*1.1,lm);c+=vec3(1.,.12,.05)*al*.14*exp(-ld*7.);}
- gl_FragColor=vec4(c,1);}`,
-  foto: `uniform sampler2D I;uniform float Ia,Br,Zo;void main(){vec2 u=gl_FragCoord.xy/R;u.y=1.-u.y;u=(u-.5)/Zo+.5;gl_FragColor=vec4(mix(texture2D(I,clamp(cov(u,Ia),0.,1.)).rgb,vec3(1.,.95,.88),Br),1);}`,
-});
-DG_VS.csas = `attribute vec3 aP,aN,aC;attribute vec4 aR;uniform vec2 R,E;uniform vec4 H;uniform float T,V;varying vec3 n,w;varying vec2 k;
-vec3 rt(vec3 p,vec3 a,float g){float c=cos(g),s=sin(g);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
-void main(){vec3 a=normalize(aR.xyz*2.-1.+.01);float g=T*(aR.w-.5)*1.7+aR.x*6.;vec3 q=rt(aP,a,g);n=rt(aN,a,g);w=aP+aR.xyz;vec3 C=vec3(aC.xy,1.75+mod(aC.z*38.-T*V,38.));if(aC.z<0.){C=H.xyz;q*=H.w;}float d=max(.2,C.z-q.z);k=vec2(C.z,aR.y);
- vec2 s=(E*d+C.xy+q.xy-E)*2.*min(R.x,R.y)/R;gl_Position=vec4(s,((d-1.)/21.-1.)*d*.999,d);if(C.z<1.9&&aC.z>=0.)gl_Position=vec4(2.,2.,2.,1.);}`;
-function ddRocks(gl){ // broken ground and broken buildings, each one a small solid
-  const r = ddRnd(1438), O = [], F = 1.618, ico = [[-1, F, 0], [1, F, 0], [-1, -F, 0], [1, -F, 0], [0, -1, F], [0, 1, F], [0, -1, -F], [0, 1, -F], [F, 0, -1], [F, 0, 1], [-F, 0, -1], [-F, 0, 1]].map(v => v.map(x => x / 1.9)), If = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-  const box = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], Bf = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [2, 3, 7], [2, 7, 6], [1, 2, 6], [1, 6, 5], [3, 0, 4], [3, 4, 7]];
-  for (let i = 0; i < 300; i++){
-    const R = [r(), r(), r(), r()], bx = R[1] > 0.62, a = r() * 6.283, d = 0.95 + Math.pow(r(), 1.3) * 13, C = [Math.cos(a) * d, Math.sin(a) * d, i ? r() : -1], z = i ? (0.05 + Math.pow(r(), 3) * 0.62) * (d > 4 ? 1.7 : 1) : 1, sc = bx ? [z * (0.25 + r() * 0.5), z * (0.8 + r()), z * (0.2 + r() * 0.5)] : [z * (0.7 + r() * 0.6), z * (0.6 + r() * 0.5), z * (0.7 + r() * 0.5)];
-    const P = (bx ? box : ico).map(v => { const j = bx ? 0.85 + r() * 0.3 : 0.72 + r() * 0.5; return [v[0] * j * sc[0], v[1] * j * sc[1], v[2] * j * sc[2]]; });
-    for (const f of bx ? Bf : If){ const [A, B, D] = f.map(k => P[k]), u = B.map((x, k) => x - A[k]), v = D.map((x, k) => x - A[k]); let N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...N) || 1, m = A.map((x, k) => x + B[k] + D[k]), s = N[0] * m[0] + N[1] * m[1] + N[2] * m[2] < 0 ? -1 : 1; N = N.map(x => x / l * s); for (const p of [A, B, D]) O.push(...p, ...N, ...C, ...R); }
-  }
-  const m = gl.mesh(new Float32Array(O), [['aP', 3], ['aN', 3], ['aC', 3], ['aR', 4]]); m.depth = true; return m;
-}
-function ddCrack(c, x, y, s, seed){ // one more star of cracks on the glass (c: 2D, 760 px)
-  const r = ddRnd(seed), n = 9 + Math.floor(r() * 5), A = []; c.lineCap = 'round'; const ln = (p, w, a) => { for (const [k, q] of [[w * 3.2, a * 0.16], [w, a]]){ c.beginPath(); p.forEach((v, i) => i ? c.lineTo(v[0], v[1]) : c.moveTo(v[0], v[1])); c.lineWidth = k; c.strokeStyle = `rgba(255,255,255,${q})`; c.stroke(); } };
-  for (let i = 0; i < n; i++){ let a = (i + r() * 0.7) / n * 6.283, X = x, Y = y; const L = s * (0.35 + r() * 0.75), p = [[X, Y]]; for (let k = 0; k < 11; k++){ a += (r() - 0.5) * 0.42; X += Math.cos(a) * L / 11; Y += Math.sin(a) * L / 11; p.push([X, Y]); if (r() < 0.24){ let b = a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.6), U = X, W = Y; const q = [[U, W]]; for (let j = 0; j < 5; j++){ b += (r() - 0.5) * 0.4; U += Math.cos(b) * L / 22; W += Math.sin(b) * L / 22; q.push([U, W]); } ln(q, 0.9, 0.7); } } ln(p, 1.5, 0.95); A.push(p); }
-  for (const k of [1, 2, 4, 6]) for (let i = 0; i < n; i++) if (r() < 0.75){ const p = A[i][k], q = A[(i + 1) % n][k], m = [(p[0] + q[0]) / 2 + (r() - 0.5) * 8, (p[1] + q[1]) / 2 + (r() - 0.5) * 8]; ln([p, m, q], 1, 0.75); }
-  const g = c.createRadialGradient(x, y, 0, x, y, s * 0.12); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - s, y - s, s * 2, s * 2);
-}
-function ddPlate(){
-  const v = ddMk(744, 186), c = v.getContext('2d'); c.fillStyle = '#b9862b'; c.beginPath(); c.roundRect(4, 4, 736, 178, 16); c.fill(); c.fillStyle = '#17130d'; c.beginPath(); c.roundRect(13, 13, 718, 160, 10); c.fill(); c.save(); c.beginPath(); c.roundRect(13, 13, 718, 22, [10, 10, 0, 0]); c.clip(); for (let i = -2; i < 34; i++){ c.fillStyle = i % 2 ? '#d99a2b' : '#17130d'; c.beginPath(); c.moveTo(i * 24, 36); c.lineTo(i * 24 + 24, 36); c.lineTo(i * 24 + 40, 12); c.lineTo(i * 24 + 16, 12); c.fill(); } c.restore();
-  c.fillStyle = '#e9dcc0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = ddFont(68); c.fillText('TERRA-1438', 372, 84); c.fillStyle = '#b5a583'; c.font = ddUI(29, 600); c.fillText('Capsula 1 di 1 · un posto', 372, 138); return v;
-}
-async function ddCapsula(I){
-  const el = I.el, g = ddMk(2, 2); el.insertBefore(g, el.firstChild); const gl = new DdGl(g); await Promise.all([gl.terra(), document.fonts ? Promise.race([document.fonts.load(ddFont(68)), new Promise(r => setTimeout(r, 900))]).catch(() => 0) : 0]); if (I.done){ gl.free(); return; }
-  const S = I.S = { t: 0, ph: 0, f: 0, q: COARSE ? 0.8 : 1, n: 0, ac: 0, last: performance.now(), w: innerWidth, h: innerHeight, ex: 0, ey: 0, tx: 0, ty: 0, sh: 0, fl: 0, hit: 0, hn: 0, b0: null, wait: 0, touch: 0 }, cap = $('.in-cap', el), say = s => { cap.classList.remove('on'); setTimeout(() => { if (!I.done){ cap.textContent = s; cap.classList.toggle('on', !!s); } }, 220); };
-  const fit = () => { const d = Math.min(devicePixelRatio || 1, 2) * S.q; S.w = innerWidth; S.h = innerHeight; g.width = Math.round(S.w * d); g.height = Math.round(S.h * d); }; fit();
-  const K = ddMk(760, 760), kc = K.getContext('2d'); gl.tex('K', K); gl.tex('L', ddPlate()); const M = ddRocks(gl), veil = document.createElement('div'); veil.style.cssText = 'position:absolute;inset:0;background:#000;pointer-events:none;transition:opacity 1s ease'; el.insertBefore(veil, cap); requestAnimationFrame(() => requestAnimationFrame(() => veil.style.opacity = 0));
-  const ori = v => { if (v.gamma == null) return; const ls = (screen.orientation ? screen.orientation.angle : window.orientation || 0) % 180 !== 0, a = ls ? v.beta : v.gamma, b = ls ? v.gamma : v.beta; if (!S.b0) S.b0 = [a, b]; S.b0[0] += (a - S.b0[0]) * 0.004; S.b0[1] += (b - S.b0[1]) * 0.004; S.tx = clamp((a - S.b0[0]) / 24, -1, 1) * -0.3; S.ty = clamp((b - S.b0[1]) / 24, -1, 1) * 0.3; S.man = S.t; };
-  I.stop = () => { removeEventListener('deviceorientation', ori); try { gl.free(); } catch {} };
-  cap.style.bottom = 'calc(70px + env(safe-area-inset-bottom,0px))'; const O = window.DeviceOrientationEvent, go = () => addEventListener('deviceorientation', ori);
-  if (O && COARSE){
-    if (!O.requestPermission) go(); else O.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => { // iOS wants a tap first
-      if (I.done) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'in-skip'; b.style.cssText = 'right:auto;left:max(16px,env(safe-area-inset-left,0px))'; b.textContent = 'Inclina il telefono'; b.onclick = async () => { S.stop = true; try { if (await O.requestPermission() === 'granted') go(); } catch {} S.stop = false; S.last = performance.now(); b.remove(); }; el.append(b); S.tb = b; });
-  }
-  const impact = (u, v, big) => { // u, v on the glass, −1…1
-    ddCrack(kc, 380 + u * 360, 380 + v * 360, big ? 560 : 380, 11 + S.hn * 97); gl.tex('K', K); S.sh = big ? 1 : 0.7; S.fl = 1; S.hn++; S.hx = u; S.hy = v; if (navigator.vibrate) navigator.vibrate(big ? 90 : 35); };
-  let dn = null; const mm = () => Math.min(S.w, S.h);
-  el.style.touchAction = 'none'; el.addEventListener('pointerdown', e => { if (!e.target.closest('button') && S.ph === 0) dn = { x: e.clientX, y: e.clientY, m: 0 }; }); el.addEventListener('pointermove', e => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y; dn.m += Math.hypot(dx, dy); dn.x = e.clientX; dn.y = e.clientY; S.tx = clamp(S.tx + dx / mm() * 0.9, -0.34, 0.34); S.ty = clamp(S.ty - dy / mm() * 0.9, -0.34, 0.34); S.man = S.t; });
-  el.addEventListener('pointercancel', () => dn = null); el.addEventListener('pointerup', e => { const d = dn; dn = null; if (!d || d.m > 12 || S.ph || S.t < 0.8) return; const u = ((e.clientX - S.w / 2) / mm() - S.ex * 0.36) / 0.385, v = ((e.clientY - S.h / 2) / mm() + S.ey * 0.36) / 0.385; if (Math.hypot(u, v) > 0.95) return; S.touch++; impact(u, v, false); if (S.hn > 2) S.go = S.t + 0.5; });
-  setTimeout(() => say('Terra-1438 non c\'è più.'), 700); setTimeout(() => { if (S.ph === 0) say('È partita una capsula sola. Dentro ci sei tu.'); }, 3900);
-  const HITS = [[6.4, 0.34, -0.3], [7.7, -0.42, 0.2], [9.1, 0.02, 0.06]], ready = () => revealed && frameMiss === 0;
-  const snap = () => { const d = Math.min(devicePixelRatio || 1, 2), c = ddMk(Math.round(S.w * d), Math.round(S.h * d)), x = c.getContext('2d'), r = stageRect; x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--hull') || '#131011'; x.fillRect(0, 0, c.width, c.height); x.drawImage(mapC, r.left * d, r.top * d, r.width * d, r.height * d); x.drawImage(fxC, r.left * d, r.top * d, r.width * d, r.height * d); return c; };
-  const world = (dt, hk) => { const t = S.t, P = S.h > S.w, far = 1 / (1 + t * 0.035), E = [S.ex, S.ey], A = P ? [-0.13 * far, 0.0, 0.4 * far] : [-0.16 * far, -0.02, 0.4 * far], B = P ? [0.22 * far, 0.2 * far, 0.3 * far] : [0.3 * far, 0.14 * far, 0.3 * far];
-    gl.draw('cspa', { T: t, A, B, E, X: (t * 0.16) % 1.7, D: 'D', N: 'N' }); gl.draw('csas', { T: t, E, V: 4.2, H: hk }, M, true); };
-  const wall = z => { const G = gl.g; G.enable(G.BLEND); G.blendFunc(G.ONE, G.ONE_MINUS_SRC_ALPHA); gl.draw('cobl', { T: S.t, E: [S.ex, S.ey], Zm: z, Fl: 0.35 + 0.25 * Math.sin(S.t * 2.3) + S.fl, Cr: S.fl * 0.5, K: 'K', L: 'L' }, null, true); G.disable(G.BLEND); };
-  const frame = n => {
-    if (I.done) return; I.raf = requestAnimationFrame(frame); const real = (n - S.last) / 1000; S.last = n; if (S.stop) return; if (++S.n > 6){ S.ac = S.ac * 0.92 + real * 0.08; if (S.n > 24 && S.ac > 0.027 && S.q > 0.4){ S.q *= 0.8; S.n = 8; S.ac = 0.016; fit(); } } step(Math.min(0.05, Math.max(0.001, real)), real); };
-  const step = I.step = (dt, real = dt) => {
-    S.t += dt; const t = S.t, e = 1 - Math.exp(-dt * 7), idle = S.man == null ? 1 : ddS(1.5, 4, t - S.man) * (S.b0 ? 0 : 1); S.sh *= Math.exp(-dt * 5); S.fl *= Math.exp(-dt * 3);
-    S.ex += (S.tx * (1 - idle * 0.8) + idle * 0.15 * Math.sin(t * 0.55) - S.ex) * e; S.ey += (S.ty * (1 - idle * 0.8) + idle * 0.07 * Math.sin(t * 0.8 + 1) - S.ey) * e; const kx = S.ex, ky = S.ey; S.ex += Math.sin(t * 91) * S.sh * 0.03; S.ey += Math.cos(t * 77) * S.sh * 0.03;
-    if (S.ph === 0){
-      const h = HITS[S.hit], hk = [0, 0, 60, 0]; if (h && !S.go){ const u = (h[0] - t) / 0.75; if (u < 0){ S.hit++; impact(h[1], h[2], S.hit === 3); if (S.hit === 2) say('Il vetro non regge.'); if (S.hit === 3) S.go = t + 0.45; } else if (u < 1){ const d = 1.95 + u * 16; hk[0] = h[1] * 0.62 + u * 1.2 * (h[1] > 0 ? 1 : -1); hk[1] = -h[2] * 0.62 + u * 0.7; hk[2] = d; hk[3] = 0.2; } }
-      world(dt, hk); const brk = S.go && t > S.go; if (brk && !ready()){ S.wait += real; if (S.wait > 12) return introEnd(true); }
-      if (brk && ready()){ S.ph = 1; S.f = 0; if (S.tb) S.tb.remove(); say(''); try { gl.tex('F', g); gl.tex('Z', snap()); } catch { return introEnd(true); } const mw = mm(), px = 0.5 + ((S.hx || 0) * 0.385 + S.ex * 0.36) * mw / S.w, py = 0.5 + ((S.hy || 0) * 0.385 - S.ey * 0.36) * mw / S.h; S.H = [px, py]; S.m = ddShards(gl, px, py, S.h / S.w, 170); if (navigator.vibrate) navigator.vibrate([60, 40, 90]); }
-      wall(1);
-    } else {
-      S.f += dt; const u = clamp(S.f / 1.5, 0, 1), Z = { Ia: S.w / S.h }; gl.draw('foto', { I: 'Z', ...Z, Br: 1 - ddS(0.02, 0.75, u), Zo: 0.9 + 0.1 * ddS(0, 1, u) }); gl.draw('scheg', { I: 'F', ...Z, Q: S.h / S.w, K: S.f * 0.8 + 0.0001, Cr: 9, H: S.H, Md: 1, Ti: [0, 0], T: t }, S.m, true); const z = Math.exp(Math.pow(u, 1.5) * 2.3); S.ex *= Math.exp(-dt * 3); S.ey *= Math.exp(-dt * 3); if (z * 0.44 < Math.hypot(S.w, S.h) / mm() / 2 + 0.6) wall(z); kc.clearRect(0, 0, 760, 760); if (!S.k0){ S.k0 = 1; gl.tex('K', K); }
-      if (S.f > 1.5 && !I.out){ I.out = true; el.classList.add('out', 'fast'); setTimeout(() => introEnd(false), 360); } return;
-    }
-    S.ex = kx; S.ey = ky;
-  };
-  S.last = performance.now(); I.raf = requestAnimationFrame(frame);
-}
-
 /* ================= 11b. the portal: a circle drawn with the finger on the map opens onto the Mondo 616 ================= */
 // is the end of the path a circle? (screen pixels; needs a closed, round, quick turn)
 function ptLoop(P){
@@ -1101,7 +967,7 @@ HOOK.frame.push(now => {
 HOOK.lay.push(el => {
   const sc = $('.lp-sc', el); if (!sc) return; const ch = (g, o, cur) => o.map(([k, t]) => `<button class="fch${cur === k ? ' on' : ''}" data-dt="${g}" data-k="${k}" aria-pressed="${cur === k}">${t}</button>`).join(''), gg = Math.min(364, Math.max(0, Math.floor((Date.now() - Date.UTC(2026, 11, 18)) / 864e5)));
   sc.insertAdjacentHTML('afterbegin', `<h5>Doomsday</h5><div class="lp-g"><span>Tema</span><div>${ch('tema', [['anno', 'Un anno verso l\'oro'], ['destino', 'Destino'], ['oro', 'God Emperor'], ['classico', 'Classico']], TEMA.id)}</div></div>${TEMA.id === 'anno' ? `<p class="lp-n">Giorno ${gg} di 364: il verde vira piano verso l'oro, fino a Secret Wars.</p>` : ''}
-    <div class="lp-g"><span>Apertura</span><div>${ch('aper', [['alt', 'A turno'], ['inc', 'Incursione'], ['cap', 'Capsula'], ['bang', 'Big bang'], ['no', 'Nessuna']], introPref())}</div></div>
+    <div class="lp-g"><span>Apertura</span><div>${ch('aper', [['bang', 'Big bang'], ['no', 'Nessuna']], introPref())}</div></div>
     <div class="lp-tg"><label><input type="checkbox" data-dweb${DD.web ? ' checked' : ''}><span><b>La ragnatela</b><small>un filo da ogni universo del film fino a Doomsday: pizzicalo</small></span></label></div>
     <div class="lp-row"><button class="lp-b" data-dr="vetro">Sala dei trofei</button><button class="lp-b" data-dr="bw">Battleworld</button><button class="lp-b" data-dr="stark">Le facce di Stark</button><button class="lp-b" data-dr="cielo">L'altra Terra in cielo</button><button class="lp-b" data-dr="portale">Portale</button></div><p class="lp-n">Il portale si apre anche disegnando un cerchio col dito sulla mappa: dentro c'è il Mondo 616. Tieni premuta la targhetta di un universo (per esempio U-828 sotto Doomsday) e la mappa si piega fin lì.</p>`);
 });
