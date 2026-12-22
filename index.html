@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '50'; // same number as VERSION in sw.js and the files in app/
+const APPV = '51'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4750,7 +4750,7 @@ function lineMeta(tid, li, c){
 }
 function fmtSoon(d){ return +d.slice(8, 10) + ' ' + MESI[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
 function caseNo(c, ci){ const u = c.uc === '∞' ? 'MV' : c.uc === '?' ? 'X' : (c.uc || '616'); return u + '/' + String(ci + 1).padStart(4, '0'); }
-const SUB = { TVA: 'Fuori dal tempo', VUOTO: 'Il Vuoto', LOGAN: 'Variante di Logan', CORPS: 'Deadpool Corps', KANG: 'Consiglio dei Kang', Q: 'Regno Quantico', WI: 'What If…?', '∞': 'Multiverso', '?': 'Origine ignota', '1602': 'Anno 1602', '2012': 'Ramo del 2012', '2014': 'Ramo del 2014', '1868': 'Ramo del XIX sec.' };
+const SUB = { TVA: 'Fuori dal tempo', VUOTO: 'Il Vuoto', LOGAN: 'Variante di Logan', CORPS: 'Deadpool Corps', KANG: 'Consiglio dei Kang', Q: 'Regno Quantico', WI: 'What If…?', '∞': 'Multiverso', '?': 'Origine ignota', TRN1093: 'Anno 1602', '2012': 'Ramo del 2012', '2014': 'Ramo del 2014', '1868': 'Ramo del XIX sec.' };
 function stampSub(c){ const u = c.uc || '616'; return /^\d+$/.test(u) && u.length > 3 || u === '616' || u === '838' || u === '828' || u === '688' ? 'Terra-' + u : SUB[u] || u; }
 function stampText(c){
   const k = c.k || 'sl';
