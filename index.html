@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '40'; // same number as VERSION in sw.js and the files in app/
+const APPV = '41'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -9303,7 +9303,7 @@ window.addEventListener('resize', () => { MV.key = ''; });
    this file comes quietly afterwards, or at once when something in it is asked for ---- */
 /* ---- 90-p1.js ---- */
 /* ================= P1: the opening (six stones, the big bang, the Timeline and its branches),
-   the four doors, the guided tour, universe numbers and protagonists as you zoom, the legend ================= */
+   the four doors, the guided tour, universe numbers as you zoom, the legend ================= */
 const INTROKEY = 'stl-intro-v1', HINTKEY = 'stl-hint-v1';
 const P1 = { intro: null, doors: false, tour: null, glow: null, glowT: 0 };
 const p1Busy = () => !!(P1.intro || P1.doors || P1.tour || P1.pending);
@@ -9896,7 +9896,7 @@ function tourSteps(){
   out.push({ t: 'Vista e filtri', s: 'Qui scegli cosa vedere: solo certi universi, tipi o studi, le fasi, i colori dei rami, il poster da stampare.', el: '#layBtn' });
   out.push({ t: 'Tre modi di guardare', s: '<b>Uscita</b> è la mappa di sempre, <b>Cronologia</b> mette ogni titolo nell’anno in cui è ambientato, <b>Multiverso</b> trasforma ogni universo in un sistema solare.', el: '#chr' });
   out.push({ t: 'Il menu', s: 'Dal menu <b>⋯</b> puoi rivedere l’intro, ripetere questo giro e riaprire le porte d’ingresso.', el: '#moreBtn' });
-  out.push({ t: 'Buon viaggio', s: 'Trascina per muoverti, pizzica per lo zoom. Da lontano leggi i numeri degli universi, più vicino i protagonisti, da vicino tutti i personaggi.', fit: true });
+  out.push({ t: 'Buon viaggio', s: 'Trascina per muoverti, pizzica per lo zoom. Da lontano leggi i numeri degli universi, da vicino tutti i personaggi.', fit: true });
   return out;
 }
 function worldHole(b, pad){ const a = w2s(b.x, b.y), c = w2s(b.r, b.b); return { x: a.x - pad, y: a.y - pad, r: c.x + pad, b: c.y + pad, stage: true }; }
@@ -9945,43 +9945,10 @@ function afterP1(){
   if (CARDS) showToday(false);
 }
 
-/* ---------- universe numbers and protagonists as you zoom ---------- */
-const cleanLine = raw => (raw || '').replace(/[“”"*]/g, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-const shortName = n => n.length > 20 ? n.slice(0, 19).trim() + '…' : n;
-// the hero a title is named after: "Daredevil" finds Matt Murdock/Daredevil wherever he sits in the lists
-function titleHero(pi){
-  const p = CARDS.prods[pi], T = ' ' + norm(p[1]).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-  const core = norm(p[1].replace(/\(.*?\)/g, '').replace(/[–-]\s*stagione.*$/i, '')).replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|il|lo|la|i|gli|le|\d+)\b/g, ' ').replace(/\s+/g, ' ').trim();
-  let best = null, bs = -1;
-  for (const id of META.prodLists[pi] || []){
-    const it = byId.get(id); if (!it || it.t !== 'text' || it.vert) continue;
-    for (const raw of textParts(it)){
-      for (const part of cleanLine(raw).split('/').map(x => x.trim()).filter(Boolean)){
-        const k = norm(part).replace(/[^a-z0-9]+/g, ' ').trim(); if (k.length < 3) continue;
-        let sc = -1;
-        const at = T.indexOf(' ' + k + ' ');
-        if (at >= 0) sc = 1000 - at * 3 + k.length;
-        else if (core.length >= 4 && (' ' + k + ' ').includes(' ' + core + ' ')) sc = 500 - k.length;
-        if (sc > bs){ bs = sc; best = part; }
-      }
-    }
-  }
-  return best ? shortName(best) : null;
-}
-function heroName(it){
-  for (const raw of textParts(it)){
-    const l = (raw || '').replace(/[“”"*]/g, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-    if (!l || !/[A-Za-zÀ-ÿ]/.test(l) || /^\d{3,4}$/.test(l)) continue;
-    const ps = l.split('/').map(x => x.trim()).filter(Boolean); if (!ps.length) continue;
-    let n = ps[ps.length - 1];
-    if (ps.length > 1 && n.toLowerCase().includes(ps[0].toLowerCase())) n = ps[0];
-    return n.length > 20 ? n.slice(0, 19).trim() + '…' : n;
-  }
-  return null;
-}
+/* ---------- universe numbers as you zoom ---------- */
 let SZ = null;
 function szBuild(){
-  const out = { v: META.v, cv, rows: [], chips: [] };
+  const out = { v: META.v, cv, rows: [] };
   const H = doc.items.filter(i => i.t === 'line' && i.y1 === i.y2 && (i.w || 1) >= 0.5);
   const mains = H.filter(l => /^#fff(fff)?$/i.test(l.c || '') && Math.abs(l.x2 - l.x1) > doc.w * 0.5);
   const g = GEO(doc.items, doc.w, false), labCode = new Map();
@@ -10006,17 +9973,6 @@ function szBuild(){
   for (const r of out.rows) r.pri = r.n * 100000 + (r.x1 - r.x0);
   if (META.mainY){ const m = META.mainY; out.rows.push({ x0: m.x0, x1: m.x1, y: (m.y0 + m.y1) / 2, code: '616', col: '#ffffff', main: true, pri: 1e12, logos: [] }); }
   out.rows.sort((a, b) => b.pri - a.pri);
-  // protagonists: the first name of each title's own list
-  CARDS.prods.forEach((p, pi) => {
-    const lg = byId.get(p[0]); if (!lg || lg.t !== 'img') return;
-    let best = null, bd = Infinity;
-    for (const id of META.prodLists[pi] || []){ const it = byId.get(id); if (!it || it.t !== 'text' || it.vert) continue; const dd = Math.abs(it.x - lg.x) + Math.max(0, it.y - (lg.y + lg.h), lg.y - (it.y + it.h)); if (dd < bd){ bd = dd; best = it; } }
-    if (!best || bd > 400) return;
-    const name = titleHero(pi) || heroName(best); if (!name) return;
-    const above = best.y + best.h <= lg.y + 2;
-    out.chips.push({ x: best.x + best.w / 2, y: above ? best.y + best.h : best.y, above, name, pri: textParts(best).length, w: best.w });
-  });
-  out.chips.sort((a, b) => b.pri - a.pri);
   return out;
 }
 function pill(c, x, y, w, h, fill, stroke, lw){
@@ -10026,16 +9982,16 @@ function pill(c, x, y, w, h, fill, stroke, lw){
 }
 FXH.push((c, d, X, Y) => {
   if (!META.ready || editing || !CARDS || P1.intro) return false;
-  if (!SZ || SZ.v !== META.v || SZ.cv !== cv){ try { SZ = szBuild(); } catch (e){ console.error(e); SZ = { v: META.v, cv, rows: [], chips: [] }; } }
-  const z = view.z, aU = 1 - smooth(0.13, 0.26, z), aC = smooth(0.13, 0.22, z) * (1 - smooth(0.45, 0.68, z));
-  if (aU < 0.01 && aC < 0.01){ if (z >= 0.9) p1Hint('list'); return false; }
+  if (!SZ || SZ.v !== META.v || SZ.cv !== cv){ try { SZ = szBuild(); } catch (e){ console.error(e); SZ = { v: META.v, cv, rows: [] }; } }
+  const z = view.z, aU = 1 - smooth(0.13, 0.26, z);
+  if (aU < 0.01){ if (z >= 0.9) p1Hint('list'); return false; }
   // keep clear of the tool rail on the left
   let inset = 10 * d; const rl = $('#rail');
   if (rl && rl.getClientRects().length){ const q = rl.getBoundingClientRect(); if (q.width > 0 && q.height > q.width && q.left - stageRect.left < 120) inset = (q.right - stageRect.left + 8) * d; }
   const W = fxC.width, Hh = fxC.height, placed = [], dim = PATH || filterOn() ? 0.45 : 1;
   const free = (x, y, w, h) => { for (const p of placed) if (x < p[0] + p[2] && x + w > p[0] && y < p[1] + p[3] && y + h > p[1]) return false; placed.push([x, y, w, h]); return true; };
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  let nU = 0, nC = 0;
+  let nU = 0;
   if (aU >= 0.01){
     const fs = Math.round(clamp(12 + 26 * Math.sqrt(z), 13, 21)) * d, ph = Math.round(fs * 1.22);
     c.font = `700 ${fs}px "Big Shoulders Display","Arial Narrow",sans-serif`;
@@ -10055,30 +10011,14 @@ FXH.push((c, d, X, Y) => {
       nU++;
     }
   }
-  if (aC >= 0.01){
-    const fs = 11.5 * d, ph = Math.round(18 * d);
-    c.font = `600 ${fs}px Barlow,"Helvetica Neue",Arial,sans-serif`;
-    for (const ch of SZ.chips){
-      const sx = X(ch.x), sy = ch.above ? Y(ch.y) - ph - 3 * d : Y(ch.y) + 3 * d;
-      if (sx < -80 * d || sx > W + 80 * d || sy < -ph || sy > Hh + ph) continue;
-      const pw = c.measureText(ch.name).width + 14 * d, px = sx - pw / 2;
-      if (px < inset) continue;
-      if (!free(px - 2 * d, sy - 2 * d, pw + 4 * d, ph + 4 * d)) continue;
-      c.globalAlpha = aC * dim;
-      pill(c, px, sy, pw, ph, 'rgba(14,11,12,0.9)', accA(0.55), 1 * d);
-      c.fillStyle = '#f4efea'; c.fillText(ch.name, sx, sy + ph / 2 + d * 0.5);
-      nC++;
-    }
-  }
   c.globalAlpha = 1; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  if (nU > 1 && aU > 0.6) p1Hint('uni'); else if (nC > 3 && aC > 0.6) p1Hint('proto');
+  if (nU > 1 && aU > 0.6) p1Hint('uni');
   return false;
 });
 
 /* ---------- the legend, told when it is needed ---------- */
 const P1HINTS = {
   uni: 'I numeri sui rami sono gli universi: <b>616</b> è la Sacred Timeline (MCU). Tocca un ramo per leggerne il nome.',
-  proto: 'Da qui vedi i <b>protagonisti</b> di ogni titolo: avvicinati ancora per l’elenco completo.',
   list: '<b>Tocca un nome</b> per aprire il fascicolo del personaggio.',
   mv: 'Ogni universo è un sistema solare: tocca una <b>stella</b> per l’universo, un <b>pianeta</b> per il titolo. Le serie hanno le stagioni come lune.',
 };
@@ -10108,7 +10048,7 @@ $('#help').insertAdjacentHTML('afterbegin', `<h3>Leggere la mappa</h3><dl class=
   <dt><i class="hl-ls"></i>Elenchi</dt><dd>i personaggi di ogni titolo, dai protagonisti alle comparse</dd>
   <dt><i class="hl-ph"></i>Fasce</dt><dd>le fasi e le saghe dell’MCU</dd>
   <dt><i class="hl-z">⟷</i>Tre viste</dt><dd><b>Uscita</b> (la mappa), <b>Cronologia</b> (anno in cui è ambientata la storia), <b>Multiverso</b> (ogni universo un sistema solare: la stella cresce con il ramo, i titoli sono pianeti, le stagioni lune, i ponti di luce sono personaggi condivisi)</dd>
-  <dt><i class="hl-z">±</i>Zoom</dt><dd>da lontano i numeri degli universi, più vicino i protagonisti, da vicino tutti i nomi</dd>
+  <dt><i class="hl-z">±</i>Zoom</dt><dd>da lontano i numeri degli universi, da vicino tutti i nomi</dd>
 </dl><div class="hl-act"><button class="btn" data-h="tour"><svg class="i"><use href="#i-compass"/></svg>Giro guidato</button><button class="btn" data-h="doors"><svg class="i"><use href="#i-orbit"/></svg>Da dove comincio</button><button class="btn" data-h="intro"><svg class="i"><use href="#i-play"/></svg>Rivedi l’intro</button></div>`);
 $('#help').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; $('#help').hidden = true; const k = b.dataset.h; if (k === 'tour') startTour(); else if (k === 'doors') openDoors(); else if (k === 'intro' && !editing) introReplay(); });
 
