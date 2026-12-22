@@ -1338,7 +1338,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   font:500 clamp(15px,2.2vw,21px)/1.35 var(--font-ui);letter-spacing:.07em;color:#f1e9e1;opacity:0;transition:opacity .8s ease,transform 1.1s cubic-bezier(.2,.8,.3,1);
   text-shadow:0 0 14px rgba(0,0,0,.95),0 0 30px rgba(0,0,0,.8);pointer-events:none}
 .in-cap.on{opacity:1;transform:translate(-50%,0)}
-.in-ttl{position:absolute;left:0;right:0;top:calc(9% + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;opacity:0;transform:translateY(8px);
+.in-ttl{position:absolute;left:0;right:0;top:calc(4% + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;opacity:0;transform:translateY(8px);
   transition:opacity 1.3s ease,transform 1.6s cubic-bezier(.2,.8,.3,1);pointer-events:none}
 .in-ttl.on{opacity:1;transform:none}
 .in-ttl small{font:600 11px/1 var(--font-ui);letter-spacing:.34em;text-transform:uppercase;color:var(--flare)}
@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '38'; // same number as VERSION in sw.js and the files in app/
+const APPV = '39'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -9328,7 +9328,7 @@ document.querySelector('svg symbol').parentNode.insertAdjacentHTML('beforeend',
   '<symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 8.6l5 3.4-5 3.4z"/></symbol>');
 
 /* ---------- the opening ---------- */
-const IT = { cap0: 0.4, st0: 1.15, stGap: 0.3, conv0: 3.2, conv1: 4.35, bang: 4.5, beam0: 5.25, beam1: 6.95, br0: 6.55, br1: 10.7, cam0: 5.25, cam1: 10.8, title: 10.55, fade0: 11.9 };
+const IT = { cap0: 0.4, st0: 1.15, stGap: 0.3, conv0: 3.2, conv1: 4.35, bang: 4.5, beam0: 5.25, beam1: 6.95, br0: 6.55, br1: 10.7, cam0: 5.25, cam1: 10.8, title: 11.75, fade0: 13.2 };
 const ICAPS = [
   [0.4, 2.35, 'Prima del tempo. Prima dello spazio.'],
   [2.35, 4.3, 'Solo sei scintille di energia pura.'],
@@ -9387,15 +9387,19 @@ function startIntro(opts = {}){
 // the opening is the big bang, or none: the choice is in the panel «Vista» (the old Doomsday choices count as big bang)
 const APERKEY = 'stl-apertura-v1', introPref = () => store.get(APERKEY) === 'no' ? 'no' : 'bang';
 const introReplay = () => startIntro({ doors: false });
-// the Doomsday detail: while the Timeline branches, two Earths come too close in the dark above it, and the sky between them burns red
-const IDD = { t0: 7.2, t1: 10.8 };
-function introEarth(seed){ // a night Earth, painted once; the light comes from the right
-  const S = 300, v = document.createElement('canvas'); v.width = v.height = S;
-  const c = v.getContext('2d'), im = c.createImageData(S, S), D = im.data, R = S / 2 - 14;
+// the Doomsday detail: while the Timeline branches, two Earths come too close above it and burst; the pieces of both
+// close into one world, Battleworld, and a tiny star (Tony Stark's capsule) comes down on it
+const IDD = { t0: 6.7, hit: 8.35, pull: 8.95, lock: 10.45, cap0: 10.7, cap1: 11.4 };
+const IDS = 300, IDR = IDS / 2 - 14; // side of the painted worlds, and their radius in it
+function introNoise(seed){
   const h = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.3) * 43758.5453; return n - Math.floor(n); };
   const ns = (x, y, z) => { const a = Math.floor(x), b = Math.floor(y), e = Math.floor(z), f = x - a, g = y - b, k = z - e, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g), q = k * k * (3 - 2 * k), m = (p, r, t) => p + (r - p) * t;
     return m(m(m(h(a, b, e), h(a + 1, b, e), u), m(h(a, b + 1, e), h(a + 1, b + 1, e), u), w), m(m(h(a, b, e + 1), h(a + 1, b, e + 1), u), m(h(a, b + 1, e + 1), h(a + 1, b + 1, e + 1), u), w), q); };
-  const fb = (x, y, z) => ns(x, y, z) * 0.55 + ns(x * 2.1, y * 2.1, z * 2.1) * 0.28 + ns(x * 4.3, y * 4.3, z * 4.3) * 0.17;
+  return (x, y, z) => ns(x, y, z) * 0.55 + ns(x * 2.1, y * 2.1, z * 2.1) * 0.28 + ns(x * 4.3, y * 4.3, z * 4.3) * 0.17;
+}
+function introEarth(seed){ // a night Earth, painted once; the light comes from the right
+  const S = IDS, R = IDR, v = document.createElement('canvas'); v.width = v.height = S;
+  const c = v.getContext('2d'), im = c.createImageData(S, S), D = im.data, fb = introNoise(seed);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++){
     const x = (i + 0.5 - S / 2) / R, y = (j + 0.5 - S / 2) / R, r = Math.hypot(x, y), o = (j * S + i) * 4;
     if (r > 1){ const a = Math.exp(-(r - 1) * 34) * clamp(0.25 + x * 0.75, 0, 1); D[o] = 120; D[o + 1] = 175; D[o + 2] = 255; D[o + 3] = 190 * a; continue; }
@@ -9405,19 +9409,107 @@ function introEarth(seed){ // a night Earth, painted once; the light comes from 
   }
   c.putImageData(im, 0, 0); return v;
 }
-function introEarths(I, c, t, d, bx, by){
-  const u = u01(t, IDD.t0, IDD.t1), a = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u)); if (a <= 0) return;
-  const W = c.canvas.width, H = c.canvas.height, m = Math.min(W, H), R = m * 0.15, y = by - Math.min(H * 0.22, by * 0.5), gap = R * (0.95 * Math.pow(1 - u, 1.7) + 0.05), X = 1 - gap / R, sh = X > 0.7 ? Math.sin(t * 70) * (X - 0.7) * 3 * d : 0;
-  c.save(); c.translate(bx + sh, y); c.rotate(-0.32);
-  const red = (r, al) => { c.save(); c.scale(0.5, 1); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,150,90,${al})`); g.addColorStop(0.18, `rgba(255,52,24,${al * 0.7})`); g.addColorStop(0.5, `rgba(170,14,8,${al * 0.25})`); g.addColorStop(1, 'rgba(120,0,0,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); };
-  c.globalCompositeOperation = 'lighter'; red(R * 2.6, 0.75 * a * X);
-  const k = R / (150 - 14) * 150;
-  for (const s of [-1, 1]){
-    c.save(); c.translate(s * (R + gap / 2), 0); if (s > 0) c.scale(-1, 1); // both lit from the fire between them
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.drawImage(I.earth[s < 0 ? 0 : 1], -k, -k, k * 2, k * 2); c.restore();
+// a world seen as n plates with ragged edges: which plate each pixel is on, and how close it is to a crack (0 = on it)
+function introPlates(n, seed){
+  const S = IDS, R = IDR, fb = introNoise(seed), id = new Int16Array(S * S).fill(-1), ed = new Float32Array(S * S), P = [];
+  for (let i = 0; i < n; i++){ const z = 1 - (i + 0.5) / n * 0.97, r = Math.sqrt(1 - z * z), a = i * 2.39996 + seed + Math.sin(i * 12.9 + seed) * 0.45; P.push([Math.cos(a) * r, Math.sin(a) * r, z]); }
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++){
+    const x = (i + 0.5 - S / 2) / R, y = (j + 0.5 - S / 2) / R, r2 = x * x + y * y; if (r2 > 1) continue;
+    const z = Math.sqrt(1 - r2), w = (fb(x * 4 + 9, y * 4 + 9, z * 4) - 0.5) * 0.5, u = (fb(x * 4 + 31, y * 4 + 17, z * 4) - 0.5) * 0.5;
+    let b0 = -9, b1 = -9, k = 0; for (let q = 0; q < n; q++){ const o = P[q], v = (x + w) * o[0] + (y + u) * o[1] + z * o[2]; if (v > b0){ b1 = b0; b0 = v; k = q; } else if (v > b1) b1 = v; }
+    id[j * S + i] = k; ed[j * S + i] = b0 - b1;
   }
-  c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1; red(R * 1.25, 0.95 * a * X * X);
+  return { id, ed, n };
+}
+function introCut(src, pl, hot){ // one small picture for every plate, with its place on the world (in radii); hot = molten edges
+  const S = IDS, D = src.getContext('2d').getImageData(0, 0, S, S).data, B = Array.from({ length: pl.n }, () => [S, S, -1, -1]);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++){ const k = pl.id[j * S + i]; if (k < 0) continue; const b = B[k]; if (i < b[0]) b[0] = i; if (j < b[1]) b[1] = j; if (i > b[2]) b[2] = i; if (j > b[3]) b[3] = j; }
+  return B.map(([x0, y0, x1, y1], k) => {
+    const w = Math.max(1, x1 - x0 + 1), h = Math.max(1, y1 - y0 + 1), v = document.createElement('canvas'); v.width = w; v.height = h; if (x1 < 0) return { v, x: 0, y: 0, w: 0, h: 0 };
+    const c = v.getContext('2d'), im = c.createImageData(w, h), O = im.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){
+      const q = (j + y0) * S + i + x0; if (pl.id[q] !== k) continue; const o = (j * w + i) * 4, g = hot ? Math.exp(-pl.ed[q] * 44) : 0;
+      O[o] = D[q * 4] + 255 * g; O[o + 1] = D[q * 4 + 1] + 120 * g; O[o + 2] = D[q * 4 + 2] + 40 * g; O[o + 3] = D[q * 4 + 3];
+    }
+    c.putImageData(im, 0, 0); return { v, x: ((x0 + x1 + 1) / 2 - S / 2) / IDR, y: ((y0 + y1 + 1) / 2 - S / 2) / IDR, w: w / IDR, h: h / IDR };
+  });
+}
+const BW_LANDS = [[[12, 52, 104], [40, 110, 150]], [[34, 74, 34], [92, 120, 56]], [[176, 128, 70], [222, 184, 118]], [[190, 208, 222], [240, 246, 250]], [[58, 26, 20], [150, 52, 26]], [[70, 44, 104], [138, 88, 160]], [[52, 58, 64], [112, 116, 118]], [[120, 58, 36], [186, 104, 62]], [[18, 82, 84], [86, 156, 126]]];
+function introBattle(pl){ // Battleworld: every plate a different land, held together by green light in the cracks
+  const S = IDS, R = IDR, v = document.createElement('canvas'); v.width = v.height = S;
+  const c = v.getContext('2d'), im = c.createImageData(S, S), D = im.data, fb = introNoise(4);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++){
+    const x = (i + 0.5 - S / 2) / R, y = (j + 0.5 - S / 2) / R, r = Math.hypot(x, y), q = j * S + i, o = q * 4;
+    if (r > 1){ const a = Math.exp(-(r - 1) * 30) * clamp(0.35 + x * 0.6 - y * 0.2, 0, 1); D[o] = 130; D[o + 1] = 235; D[o + 2] = 180; D[o + 3] = 150 * a; continue; }
+    const z = Math.sqrt(1 - r * r), k = pl.id[q], [A, B] = BW_LANDS[(k * 4 + (k / 9 | 0)) % 9], n = clamp((fb(x * 5 + k, y * 5, z * 5 + k) - 0.28) * 2.2, 0, 1);
+    const l = clamp(x * 0.66 - y * 0.36 + z * 0.52, 0, 1), lit = 0.1 + 1.35 * Math.pow(l, 1.05), rim = Math.pow(1 - z, 3) * clamp(0.3 + x * 0.7 - y * 0.3, 0, 1), sh = 1 - 0.6 * Math.exp(-pl.ed[q] * 34), g = Math.exp(-pl.ed[q] * 120) * (0.3 + 0.5 * z);
+    D[o] = (A[0] + (B[0] - A[0]) * n) * lit * sh + 70 * g + 70 * rim; D[o + 1] = (A[1] + (B[1] - A[1]) * n) * lit * sh + 200 * g + 150 * rim; D[o + 2] = (A[2] + (B[2] - A[2]) * n) * lit * sh + 115 * g + 110 * rim; D[o + 3] = 255 * clamp((1 - r) * R, 0, 1);
+  }
+  c.putImageData(im, 0, 0); return v;
+}
+function introWorlds(){ // everything painted once, while the screen is still black
+  const e = [introEarth(1), introEarth(7)], N = 22, pb = introPlates(N * 2, 3), bw = introBattle(pb), cut = [introCut(e[0], introPlates(N, 1), 1), introCut(e[1], introPlates(N, 5), 1)], home = introCut(bw, pb, 0), rnd = (() => { let a = 616838; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
+  const bits = home.map((h, i) => { const s = i % 2, a = rnd() * 6.2832; return { s, e: cut[s][i >> 1], h, a, sp: 0.8 + rnd() * 1.9, lag: rnd(), sw: 0.7 + rnd() * 0.9, ro: (rnd() - 0.5) * 7, tu: (rnd() < 0.5 ? -1 : 1) * (3 + rnd() * 4) }; });
+  const dust = Array.from({ length: 170 }, () => { const s = rnd() < 0.5 ? -1 : 1; return { s, a: rnd() * 6.2832, sp: 0.6 + Math.pow(rnd(), 1.6) * 3.6, r: 0.5 + rnd() * 1.3, lag: rnd(), back: rnd() < 0.6, c: ['#ffd9a8', '#ff8a3c', '#9fc4ff', '#ffffff'][rnd() * 4 | 0] }; });
+  return { e, bw, bits, dust };
+}
+function introEarths(I, c, t, d, bx, by){
+  const T = IDD, E = I.earth, W = c.canvas.width, H = c.canvas.height, m = Math.min(W, H), R = m * 0.15, k = R / IDR * IDS / 2, clear = 'source-over', add = 'lighter', tilt = -0.32;
+  // a little above the Timeline, and always just under the title that comes at the end
+  if (!I.ddY || I.ddH !== H){ I.ddH = H; const b = I.el.querySelector('.in-ttl').getBoundingClientRect().bottom * d; I.ddY = Math.max(by - Math.min(H * 0.145, by * 0.36), b + R * 1.02); }
+  const a = smooth(0, 0.3, u01(t, T.t0, T.hit)), x0 = bx, y0 = I.ddY;
+  const glow = (x, y, r, col, al) => { if (al <= 0.004) return; const g = c.createRadialGradient(x, y, 0, x, y, r), q = p => `rgba(${col},${p * al})`; g.addColorStop(0, q(1)); g.addColorStop(0.2, q(0.5)); g.addColorStop(0.5, q(0.14)); g.addColorStop(1, q(0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+  c.save(); c.translate(x0, y0);
+  if (t < T.hit){ // closer and closer, faster at the end
+    const u = u01(t, T.t0, T.hit), gap = R * (1.05 * (1 - Math.pow(u, 1.9)) - 0.1 * smooth(0.9, 1, u)), X = 1 - clamp(gap / R, 0, 1), sh = X > 0.6 ? Math.sin(t * 70) * (X - 0.6) * 3.4 * d : 0;
+    c.translate(sh, 0); c.rotate(tilt);
+    const red = (r, al) => { c.save(); c.scale(0.5, 1); glow(0, 0, r, '255,70,34', al); c.restore(); };
+    c.globalCompositeOperation = add; red(R * 2.6, 0.8 * a * X);
+    for (const s of [-1, 1]){ c.save(); c.translate(s * (R + gap / 2), 0); if (s > 0) c.scale(-1, 1); c.globalCompositeOperation = clear; c.globalAlpha = a; c.drawImage(E.e[s < 0 ? 0 : 1], -k, -k, k * 2, k * 2); c.restore(); } // both lit from the fire between them
+    c.globalCompositeOperation = add; red(R * 1.3, a * X * X); glow(0, 0, R * 0.8, '255,236,214', a * Math.pow(X, 7));
+  } else {
+    const q = t - T.hit, ct = Math.cos(tilt), st = Math.sin(tilt), burst = (1 - Math.exp(-3.1 * q)) / 1.0, locked = u01(t, T.lock, T.lock + 0.3);
+    c.globalCompositeOperation = add;
+    glow(0, 0, R * (2.2 + 2.4 * ease.out3(u01(q, 0, 0.9))), '255,96,40', 0.85 * Math.exp(-q / 0.55)); glow(0, 0, R * 2.1, '70,220,140', 0.2 * smooth(T.pull, T.lock, t) + 0.4 * locked * Math.exp(-(t - T.lock) / 0.4));
+    for (const [del, dur, w] of [[0, 0.95, 7], [0.1, 1.3, 3]]){ const u = u01(q, del, del + dur); if (u <= 0 || u >= 1) continue; const r = R * (0.5 + 4.2 * ease.out3(u)); c.strokeStyle = `rgba(255,190,140,${0.7 * (1 - u) * (1 - u)})`; c.lineWidth = (w * (1 - u) + 0.6) * d; c.beginPath(); c.ellipse(0, 0, r, r * 0.82, tilt, 0, 6.2832); c.stroke(); }
+    const back = l => ease.io3(u01(t, T.pull + l * 0.35, T.lock - 0.32 + l * 0.32)); // how far each piece is on its way home
+    const at = (px, py, hx, hy, g, sw) => { const x = px + (hx - px) * g, y = py + (hy - py) * g, w = sw * Math.sin(g * Math.PI) * 0.9, cw = Math.cos(w), sn = Math.sin(w); return [x * cw - y * sn, x * sn + y * cw]; };
+    for (const p of E.dust){
+      const g = p.back ? back(p.lag) : 0, fly = p.sp * burst, [x, y] = at(p.s * ct * 0.7 + Math.cos(p.a) * fly, p.s * st * 0.7 + Math.sin(p.a) * fly * 0.85, 0, 0, g, 1.5), al = p.back ? (1 - smooth(0.75, 1, g)) * (0.55 + 0.45 * Math.exp(-q)) : Math.exp(-q / 0.6); if (al < 0.02) continue;
+      const sz = p.r * 5 * d; c.globalAlpha = al; c.drawImage(introDot(p.c), x * R - sz / 2, y * R - sz / 2, sz, sz);
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = clear;
+    if (locked < 1) for (const p of E.bits){
+      const ex = p.s ? -p.e.x : p.e.x, fx = (p.s ? 1 : -1) + ex, fy = p.e.y, sx = fx * ct - fy * st, sy = fx * st + fy * ct; // where it was on its own Earth
+      const da = Math.atan2(sy, sx) + (p.a - 3.1416) * 0.22, fly = p.sp * burst * 0.8, g = back(p.lag), [x, y] = at(sx + Math.cos(da) * fly, sy + Math.sin(da) * fly * 0.9, p.h.x, p.h.y, g, p.sw);
+      const free = (1 - g) * burst, mix = smooth(0.35, 0.8, g), tum = Math.cos(p.tu * free), z = 1 + 0.12 * Math.sin(g * Math.PI);
+      c.save(); c.translate(x * R, y * R); c.rotate(tilt * (1 - g) + p.ro * free * 0.5); c.scale((Math.abs(tum) * 0.8 + 0.2) * z, z);
+      if (mix < 1){ c.globalAlpha = mix > 0 ? 1 - mix * mix : 1; c.save(); if (p.s) c.scale(-1, 1); const f = 1 - 0.3 * g; c.drawImage(p.e.v, -p.e.w / 2 * R * f, -p.e.h / 2 * R * f, p.e.w * R * f, p.e.h * R * f); c.restore(); }
+      if (mix > 0){ c.globalAlpha = mix; c.drawImage(p.h.v, -p.h.w / 2 * R, -p.h.h / 2 * R, p.h.w * R, p.h.h * R); }
+      c.restore();
+    }
+    if (locked > 0){ c.globalAlpha = locked; c.drawImage(E.bw, -k, -k, k * 2, k * 2); c.globalAlpha = 1; }
+    c.globalCompositeOperation = add; glow(0, 0, R * 1.5, '255,250,240', Math.exp(-q / 0.16));
+    introCapsule(c, t, d, R, glow);
+  }
   c.restore(); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+function introCapsule(c, t, d, R, glow){ // no bigger than a star: it falls in from the left, hits the night side and leaves an ember
+  const T = IDD, hx = -0.3 * R, hy = -0.5 * R, at = u => { const v = 1 - u; return [hx - R * 2.9 * v - R * 0.5 * v * u, hy - R * 0.95 * v + R * 0.6 * v * u]; };
+  if (t >= T.cap0 && t < T.cap1){
+    const u = Math.pow(u01(t, T.cap0, T.cap1), 1.5), [x, y] = at(u), al = smooth(0, 0.15, u); c.lineCap = 'round';
+    for (let i = 0; i < 12; i++){ const [ax, ay] = at(Math.max(0, u - i * 0.022)), [zx, zy] = at(Math.max(0, u - (i + 1) * 0.022)); c.strokeStyle = `rgba(255,214,160,${al * 0.75 * Math.pow(1 - i / 12, 1.8)})`; c.lineWidth = (1.7 - i * 0.12) * d; c.beginPath(); c.moveTo(ax, ay); c.lineTo(zx, zy); c.stroke(); }
+    introGlint(c, x, y, 5.5 * d, al); glow(x, y, 9 * d, '190,232,255', al * 0.8);
+  }
+  const q = t - T.cap1; if (q < 0) return;
+  introGlint(c, hx, hy, (5 + 15 * Math.exp(-q / 0.16)) * d, 0.28 + 0.72 * Math.exp(-q / 0.35));
+  glow(hx, hy, R * (0.3 + 0.35 * ease.out3(u01(q, 0, 0.5))), '255,206,140', 0.22 + 0.75 * Math.exp(-q / 0.28));
+  const u = u01(q, 0, 0.6); if (u < 1){ const r = R * 0.42 * ease.out3(u); c.strokeStyle = `rgba(255,232,200,${0.8 * (1 - u)})`; c.lineWidth = (1.6 * (1 - u) + 0.4) * d; c.beginPath(); c.ellipse(hx, hy, r, r * 0.8, -0.6, 0, 6.2832); c.stroke(); }
+}
+function introGlint(c, x, y, s, a){ // a four-pointed star
+  c.save(); c.translate(x, y); c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath();
+  for (let i = 0; i < 8; i++){ const r = i % 2 ? s * 0.13 : s, b = i * Math.PI / 4; c[i ? 'lineTo' : 'moveTo'](Math.cos(b) * r, Math.sin(b) * r); }
+  c.closePath(); c.fill(); c.restore();
 }
 function introCam(I, t){
   // from close to the point where everything began, out to the whole map
@@ -9434,7 +9526,7 @@ function introFrame(now){
     try { Object.assign(view, fitBox(contentBox(), 0.02)); applyView(); I.geo = introGeo() || false; } catch (e){ console.error(e); I.geo = false; }
     I.camF = { ...view };
   }
-  if (!I.earth) I.earth = [introEarth(1), introEarth(7)]; // painted at once, while the screen is still black
+  if (!I.earth) I.earth = introWorlds(); // painted at once, while the screen is still black
   const waiting = I.t >= IT.beam0 && I.geo === null;
   if (waiting){ I.waited += dt; if (I.waited > 9) return introEnd(true); } else I.t += dt;
   if (I.t >= IT.beam0 && I.geo === false) return introEnd(true);
@@ -9472,7 +9564,7 @@ function introFrame(now){
   if (t < IT.bang + 0.05) introStones(c, t, d, bx, by, Math.min(W, H));
   // the bang
   if (t >= IT.bang) introBang(I, c, t, dt, d, bx, by, M);
-  if (t >= IDD.t0 && t < IDD.t1) introEarths(I, c, t, d, bx, by);
+  if (t >= IDD.t0) introEarths(I, c, t, d, bx, by);
   // the Timeline and its branches, drawn on the real map's own coordinates
   if (I.geo && t >= IT.beam0) introWorld(I, c, t, d, now);
   // a soft vignette
