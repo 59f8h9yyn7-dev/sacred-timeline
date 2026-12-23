@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '60'; // same number as VERSION in sw.js and the files in app/
+const APPV = '61'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2511,7 +2511,7 @@ function STLCore(env){
     return B;
   }
   async function loadSky(){
-    const d = await env.json(S.base + 'sky/sky-v2.json');
+    const d = await env.json(S.base + 'sky/sky-v3.json');
     const n = d.stars.n, X = b64(d.stars.x, Uint16Array), Y = b64(d.stars.y, Int16Array), M = b64(d.stars.m, Int16Array), C = b64(d.stars.c, Int16Array);
     const list = [];
     for (let i = 0; i < n; i++) list.push([X[i], Y[i] - 1200, bandIdx(M[i] / 100), colorIdx(C[i] / 1000)]);
@@ -8225,11 +8225,12 @@ function snapDraw(c, S, z, tx, ty, a, d){
 const SKY = { d: null, im: null, obj: [], go: false };
 function skyLoad(){
   if (SKY.go) return; SKY.go = true;
-  fetchJson('sky/sky-v2.json').then(D => {
+  fetchJson('sky/sky-v3.json').then(D => {
     if (!D || !D.paint) return;
     SKY.d = { W: D.W, y0: D.y0, h: D.h };
     const im = new Image(); im.decoding = 'async'; im.onload = () => { SKY.im = im; }; im.src = 'sky/' + D.paint.o;
     SKY.obj = (D.obj || []).map(o => { const m = new Image(); m.decoding = 'async'; m.src = 'sky/obj/' + o.f; return { x: o.x, y: o.y, w: o.w, h: o.h, a: o.a, map: o.map, c: o.c, im: m }; });
+    const u = (D.obj || []).find(o => o.e); if (u){ const m = new Image(); m.decoding = 'async'; m.onload = () => { UATU.im = m; UATU.o = u; schedule(); }; m.src = 'sky/obj/' + u.e.f; }
   }).catch(() => { SKY.go = false; });
 }
 setTimeout(skyLoad, 4000);
@@ -8249,6 +8250,26 @@ function skyDraw(c, W, H, d, z, tx, ty, mh, a, cu = 0){
   }
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
 }
+// the Watcher's eyes: dim in the painted sky, now and then they light up (and blink), as if he were alive back there
+const UATU = { im: null, o: null, on: false, t0: 0, len: 2500, k: 0, last: 0, bl: 0 };
+function uatuGlow(now){
+  const U = UATU; if (!U.t0) U.t0 = now;
+  // away for a while (another view, the phone asleep): the pause starts again from here
+  if (U.last && now - U.last > 4000) U.t0 = now - Math.min(now - U.t0, U.len * 0.5);
+  const dt = Math.min(100, now - (U.last || now)); U.last = now;
+  if (now - U.t0 > U.len){ U.on = !U.on; U.t0 = now; U.len = U.on ? 5000 + Math.random() * 5000 : 5000 + Math.random() * 8000; U.bl = U.on ? now + 2400 + Math.random() * 2000 : 0; }
+  U.k += ((U.on ? 1 : 0) - U.k) * (1 - Math.exp(-dt / (U.on ? 420 : 750)));
+  const b = U.bl ? Math.abs(now - U.bl) / 130 : 9;
+  return U.k * (0.93 + 0.07 * Math.sin(now / 620)) * (b < 1 ? 0.12 + 0.88 * b * b : 1);
+}
+FXH.push((c, d, X, Y, now) => {
+  const o = UATU.o; if (!o || TEMA.day || !LAY.stars || stage.classList.contains('chr-morph')) return false;
+  const at = doc.chr && o.c || [o.x, o.y], b = o.e.b, x0 = X(at[0] - o.w / 2 + b[0] * o.w), y0 = Y(at[1] - o.h / 2 + b[1] * o.h), w = b[2] * o.w * view.z * d, h = b[3] * o.h * view.z * d;
+  if (x0 > fxC.width || y0 > fxC.height || x0 + w < 0 || y0 + h < 0) return false;
+  const still = reduced(), a = still ? 0.8 : uatuGlow(now);
+  if (a > 0.01){ c.save(); c.globalAlpha = Math.min(1, a); c.drawImage(UATU.im, x0, y0, w, h); c.restore(); }
+  return !still;
+});
 const RGBC = new Map();
 function rgbOf(hex){
   let v = RGBC.get(hex); if (v) return v;
