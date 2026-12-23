@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '66'; // same number as VERSION in sw.js and the files in app/
+const APPV = '67'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -8329,6 +8329,73 @@ FXH.push((c, d, X, Y, now) => {
   if (still) return false;
   // away or out of sight: no need to keep drawing, just wake up when something is due
   if (!seen && !U.tm) U.tm = setTimeout(() => { U.tm = 0; schedule(); }, clamp(U.until - now + 50, 400, 20000));
+  return seen;
+});
+/* ---- the planets turn: flat pictures drawn over the photos, only the surface slides inside the disc. The photo stays below
+   (it comes back in Modifica, in Cronologia and with "riduci movimento"). Surfaces made by tools/pianeti.py ---- */
+const PIAN = [ // id, photo it replaces, surface, disc in the photo (cx, cy, rx, ry, photo width), tilt, longitude at the start, seconds for a turn, light
+  { id: 'e157', f: 'IMG_6163-261.jpeg', s: 'terra', g: [581.5, 429.5, 136.6, 136.6, 1179], lat: 24, lon: -100, T: 80, k: 'terra' },
+  { id: 'e71', f: 'IMG_6265-290.jpeg', s: 'sole', g: [360, 359.5, 280.5, 280.5, 720], lat: 0, lon: 0, T: 200, k: 'sole' },
+  { id: 'e74', f: 'IMG_6169-265.jpeg', s: 'giove', g: [596, 665.5, 280.5, 267.5, 1179], lat: 0, lon: 0, T: 55, k: 'giove' }
+];
+function pianLoad(P){
+  P.im = new Image(); P.im.decoding = 'async';
+  P.im.onload = () => { P.ok = true; schedule(); }; P.im.onerror = () => { P.im = null; P.no = performance.now(); };
+  P.im.src = `sky/obj/pianeta-${P.s}-v1.webp`;
+}
+// everything that does not change while it turns, for a disc N pixels wide: where each pixel looks on the surface, and the light
+function pianMake(P, N){
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const W = Math.min(P.im.naturalWidth, N * 4), H = W / 2, t = document.createElement('canvas'); t.width = W; t.height = H;
+  const tx = t.getContext('2d', { willReadFrequently: true }); tx.imageSmoothingQuality = 'high'; tx.drawImage(P.im, 0, 0, W, H);
+  const src = new Uint32Array(tx.getImageData(0, 0, W, H).data.buffer);
+  const n = N * N, at = new Int32Array(n), U = new Int32Array(n), V = new Int32Array(n), sp = Math.sin(P.lat * Math.PI / 180), cp = Math.cos(P.lat * Math.PI / 180);
+  const sh = document.createElement('canvas'); sh.width = sh.height = N; const sx = sh.getContext('2d'), sd = sx.createImageData(N, N), S = sd.data;
+  let m = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){
+    const x = (i + 0.5) * 2 / N - 1, y = 1 - (j + 0.5) * 2 / N, r = Math.hypot(x, y); if (r > 1 + 2 / N) continue;
+    const q = r > 0.9995 ? 0.9995 / r : 1, a = x * q, b = y * q, z = Math.sqrt(1 - a * a - b * b), o = j * N + i;
+    const la = Math.asin(b * cp + z * sp), lo = Math.atan2(a, z * cp - b * sp) + P.lon * Math.PI / 180;
+    at[m] = o; U[m] = Math.round(((lo / (2 * Math.PI) + 2.5) * W - 0.5) * 256); V[m] = Math.min(H - 1, Math.floor((0.5 - la / Math.PI) * H)) * W; m++;
+    let R = 0, G = 0, B = 0, A = 0;
+    if (P.k === 'terra'){ // blue air at the rim, a little darker on the right as in the photo
+      const l = clamp(0.5 * z - 0.34 * a + 0.16 * b + 0.62, 0, 1), rim = Math.pow(1 - z, 2.2) * (a < 0 ? 0.72 : 0.72 - 0.25 * a), dk = (1 - l) * 0.66;
+      A = 1 - (1 - rim) * (1 - dk); R = 74 * rim * (1 - dk) / (A || 1); G = 150 * rim * (1 - dk) / (A || 1); B = 232 * rim * (1 - dk) / (A || 1);
+    } else if (P.k === 'giove') A = 1 - Math.pow(Math.max(z, 0.02), 0.42);
+    S[o * 4] = R; S[o * 4 + 1] = G; S[o * 4 + 2] = B; S[o * 4 + 3] = A * 255;
+  }
+  sx.putImageData(sd, 0, 0);
+  const c = cv.getContext('2d'), id = c.createImageData(N, N);
+  P.D = { N, W, src, at, U, V, m, sh, cv, c, id, px: new Uint32Array(id.data.buffer), last: -1 };
+}
+function pianTurn(P, now){
+  const D = P.D, W = D.W, mask = W - 1, s = (W * 256 - Math.floor((now / 1000 / P.T % 1) * W * 256)) | 0; // the surface moves to the right, like the real ones seen with the north up
+  if (s === D.last) return; D.last = s;
+  const { at, U, V, src, px, m } = D;
+  for (let i = 0; i < m; i++){
+    const u = U[i] + s, a = (u >> 8) & mask, f = u & 255, g = 256 - f, v = V[i], p = src[v + a], q = src[v + ((a + 1) & mask)];
+    px[at[i]] = 0xff000000 | (((p & 0xff00ff) * g + (q & 0xff00ff) * f) >>> 8 & 0xff00ff) | (((p >>> 8 & 0xff) * g + (q >>> 8 & 0xff) * f) & 0xff00);
+  }
+  D.c.putImageData(D.id, 0, 0); D.c.drawImage(D.sh, 0, 0);
+}
+FXH.unshift((c, d, X, Y, now) => {
+  if (reduced() || doc.chr || stage.classList.contains('chr-morph')) return false;
+  const z = view.z * d; let seen = false;
+  for (const P of PIAN){
+    const it = byId.get(P.id); if (!it || it.f !== P.f) continue; // changed by hand: his picture wins
+    const k = it.iw / P.g[4], rx = P.g[2] * k * z, ry = P.g[3] * k * z, x = X(it.x + it.ix + P.g[0] * k), y = Y(it.y + it.iy + P.g[1] * k);
+    if (x + rx < 0 || x - rx > fxC.width || y + ry < 0 || y - ry > fxC.height || rx < 5 * d){ if (P.D && now - (P.seen || 0) > 20000) P.D = null; continue; }
+    P.seen = now;
+    if (!P.im){ if (!P.no || now - P.no > 15000) pianLoad(P); continue; }
+    if (!P.ok) continue;
+    const N = rx > 150 ? 512 : rx > 70 ? 256 : 128;
+    if (!P.D || P.D.N < N || (P.D.N > N && rx < P.D.N * 0.2)) pianMake(P, N);
+    pianTurn(P, now); seen = true;
+    c.save(); c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.clip();
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'medium'; c.drawImage(P.D.cv, x - rx, y - ry, rx * 2, ry * 2);
+    if (PATH || filterOn()){ c.fillStyle = `rgba(0,0,0,${PATH ? 0.58 : 0.64})`; c.fillRect(x - rx, y - ry, rx * 2, ry * 2); }
+    c.restore();
+  }
   return seen;
 });
 const RGBC = new Map();
