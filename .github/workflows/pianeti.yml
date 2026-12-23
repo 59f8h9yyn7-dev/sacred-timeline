@@ -1,0 +1,21 @@
+name: Prove pianeti
+on: { push: { branches: [prove-pianeti] } }
+permissions: { contents: write }
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out; UA='sacred-timeline-personal/1 (app personale, una tantum)'
+          g(){ curl -sSL --max-time 60 -A "$UA" -o "out/$1" -w "$1 %{http_code} %{size_download} %{content_type}\n" "$2" >> out/log.txt 2>&1 || true; }
+          g nuvole.jpg https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg
+          g giove-nasa.jpg https://photojournal.jpl.nasa.gov/jpeg/PIA07782.jpg
+          for p in jupiter mars venus_atmosphere mercury saturn neptune; do
+            g sss-$p.jpg https://www.solarsystemscope.com/textures/download/2k_$p.jpg
+            g wm-$p.jpg "https://commons.wikimedia.org/wiki/Special:FilePath/Solarsystemscope_texture_2k_$p.jpg"
+          done
+          file out/*; cat out/log.txt
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add out; git commit -qm "mappe scaricate"; git push origin HEAD:prove-pianeti
