@@ -1,0 +1,15 @@
+curl: (28) Connection timed out after 60002 milliseconds
+nuvole.jpg 000 0 
+giove-nasa.jpg 200 302825 text/html; charset=UTF-8
+sss-jupiter.jpg 200 498976 image/jpeg
+wm-jupiter.jpg 200 498976 image/jpeg
+sss-mars.jpg 200 750547 image/jpeg
+wm-mars.jpg 200 750547 image/jpeg
+sss-venus_atmosphere.jpg 200 229696 image/jpeg
+wm-venus_atmosphere.jpg 200 229696 image/jpeg
+sss-mercury.jpg 200 872555 image/jpeg
+wm-mercury.jpg 200 872555 image/jpeg
+sss-saturn.jpg 200 199916 image/jpeg
+wm-saturn.jpg 200 199916 image/jpeg
+sss-neptune.jpg 200 241580 image/jpeg
+wm-neptune.jpg 200 241580 image/jpeg
