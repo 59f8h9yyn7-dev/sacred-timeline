@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '61'; // same number as VERSION in sw.js and the files in app/
+const APPV = '62'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2511,7 +2511,7 @@ function STLCore(env){
     return B;
   }
   async function loadSky(){
-    const d = await env.json(S.base + 'sky/sky-v3.json');
+    const d = await env.json(S.base + 'sky/sky.json');
     const n = d.stars.n, X = b64(d.stars.x, Uint16Array), Y = b64(d.stars.y, Int16Array), M = b64(d.stars.m, Int16Array), C = b64(d.stars.c, Int16Array);
     const list = [];
     for (let i = 0; i < n; i++) list.push([X[i], Y[i] - 1200, bandIdx(M[i] / 100), colorIdx(C[i] / 1000)]);
@@ -2643,10 +2643,8 @@ function STLCore(env){
     }
     // 3. nebulae, galaxies, black holes
     c.globalAlpha = 1;
-    if (!S.day) for (let o of D.obj){
-      // map: placed in the map's own coordinates (the Watcher next to What If; c = where he stands in the chronology), once, not repeated with the sky
-      const one = !!o.map, at = S.chr && o.c || [o.x, o.y]; if (one) o = { f: o.f, a: o.a, x: at[0] / T.k, y: (at[1] - T.oy) / T.k, w: o.w / T.k, h: o.h / T.k };
-      for (let k = one ? 0 : k0; k <= (one ? 0 : k1); k++){
+    if (!S.day) for (const o of D.obj){
+      for (let k = k0; k <= k1; k++){
         const cx = o.x + k * SW;
         if (cx + o.w / 2 < wx0 || cx - o.w / 2 > wx1 || o.y + o.h / 2 < wy0 || o.y - o.h / 2 > wy1) continue;
         const p = 'sky/obj/' + o.f, im = src(p);
@@ -2947,7 +2945,7 @@ function STLCore(env){
         if (m.order){ const seen = new Set(); const out = []; for (const id of m.order){ const it = S.byId.get(id); if (it && !seen.has(id)){ seen.add(id); out.push(it); } } for (const it of S.items) if (!seen.has(it.id)) out.push(it); S.items = out; }
         if (m.hidden) S.hidden = new Set(m.hidden);
         if (m.media) Object.assign(S.media, m.media);
-        if (m.w) S.w = m.w; if (m.h) S.h = m.h; if (m.chr != null) S.chr = m.chr;
+        if (m.w) S.w = m.w; if (m.h) S.h = m.h;
         if (m.dpr){ S.dpr = m.dpr; S.labels.clear(); }
         if (m.cal) for (const k in m.cal){ S.cal.set(k, m.cal[k]); S.miss.delete(k); }
         if (m.lc) S.lc = new Map(Object.entries(m.lc));
@@ -3179,7 +3177,7 @@ function flushSync(){
     cv++;
     const cal = calFor(doc.items);
     renderer.send({ t: 'items', items: doc.items });
-    renderer.send({ t: 'sync', media: doc.media, w: doc.w, h: doc.h, chr: doc.chr ? 1 : 0, hidden: [...loose], cal: cal || undefined });
+    renderer.send({ t: 'sync', media: doc.media, w: doc.w, h: doc.h, hidden: [...loose], cal: cal || undefined });
     looseSent = new Set(loose); sync.hidden = false;
     boxes.clear(); for (const it of doc.items) boxes.set(it.id, vbox(it));
     invalidate([], true);
@@ -8225,16 +8223,15 @@ function snapDraw(c, S, z, tx, ty, a, d){
 const SKY = { d: null, im: null, obj: [], go: false };
 function skyLoad(){
   if (SKY.go) return; SKY.go = true;
-  fetchJson('sky/sky-v3.json').then(D => {
+  fetchJson('sky/sky.json').then(D => {
     if (!D || !D.paint) return;
     SKY.d = { W: D.W, y0: D.y0, h: D.h };
     const im = new Image(); im.decoding = 'async'; im.onload = () => { SKY.im = im; }; im.src = 'sky/' + D.paint.o;
-    SKY.obj = (D.obj || []).map(o => { const m = new Image(); m.decoding = 'async'; m.src = 'sky/obj/' + o.f; return { x: o.x, y: o.y, w: o.w, h: o.h, a: o.a, map: o.map, c: o.c, im: m }; });
-    const u = (D.obj || []).find(o => o.e); if (u){ const m = new Image(); m.decoding = 'async'; m.onload = () => { UATU.im = m; UATU.o = u; schedule(); }; m.src = 'sky/obj/' + u.e.f; }
+    SKY.obj = (D.obj || []).map(o => { const m = new Image(); m.decoding = 'async'; m.src = 'sky/obj/' + o.f; return { x: o.x, y: o.y, w: o.w, h: o.h, a: o.a, im: m }; });
   }).catch(() => { SKY.go = false; });
 }
 setTimeout(skyLoad, 4000);
-function skyDraw(c, W, H, d, z, tx, ty, mh, a, cu = 0){
+function skyDraw(c, W, H, d, z, tx, ty, mh, a){
   const D = SKY.d; if (!D || !SKY.im || !LAY.stars || a <= 0.01) return;
   const k = Math.max(1, (mh + 600) / (D.h - 1400)), oy = mh / 2 - (D.y0 + D.h / 2) * k, zd = z * d * k, sw = D.W * zd;
   const X0 = tx * d, Y0 = (oy * z + ty) * d, top = Y0 + D.y0 * zd, hh = D.h * zd;
@@ -8242,33 +8239,97 @@ function skyDraw(c, W, H, d, z, tx, ty, mh, a, cu = 0){
   const i0 = Math.floor(-X0 / sw), i1 = Math.floor((W - X0) / sw);
   c.globalAlpha = a;
   for (let i = i0; i <= i1; i++) c.drawImage(SKY.im, X0 + i * sw, top, sw + 1, hh);
-  for (let o of SKY.obj){
-    const one = !!o.map, at = o.c || [o.x, o.y]; if (one) o = { im: o.im, a: o.a, x: (o.x + (at[0] - o.x) * cu) / k, y: (o.y + (at[1] - o.y) * cu - oy) / k, w: o.w / k, h: o.h / k };
+  for (const o of SKY.obj){
     if (!o.im.complete || !o.im.naturalWidth) continue;
     c.globalCompositeOperation = o.a ? 'source-over' : 'screen';
-    for (let i = one ? 0 : i0 - 1; i <= (one ? 0 : i1 + 1); i++){ const x = X0 + (o.x + i * D.W - o.w / 2) * zd, y = Y0 + (o.y - o.h / 2) * zd, w = o.w * zd, h = o.h * zd; if (x > W || y > H || x + w < 0 || y + h < 0) continue; c.drawImage(o.im, x, y, w, h); }
+    for (let i = i0 - 1; i <= i1 + 1; i++){ const x = X0 + (o.x + i * D.W - o.w / 2) * zd, y = Y0 + (o.y - o.h / 2) * zd, w = o.w * zd, h = o.h * zd; if (x > W || y > H || x + w < 0 || y + h < 0) continue; c.drawImage(o.im, x, y, w, h); }
   }
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
 }
-// the Watcher's eyes: dim in the painted sky, now and then they light up (and blink), as if he were alive back there
-const UATU = { im: null, o: null, on: false, t0: 0, len: 2500, k: 0, last: 0, bl: 0 };
-function uatuGlow(now){
-  const U = UATU; if (!U.t0) U.t0 = now;
-  // away for a while (another view, the phone asleep): the pause starts again from here
-  if (U.last && now - U.last > 4000) U.t0 = now - Math.min(now - U.t0, U.len * 0.5);
-  const dt = Math.min(100, now - (U.last || now)); U.last = now;
-  if (now - U.t0 > U.len){ U.on = !U.on; U.t0 = now; U.len = U.on ? 5000 + Math.random() * 5000 : 5000 + Math.random() * 8000; U.bl = U.on ? now + 2400 + Math.random() * 2000 : 0; }
+/* ---- the Watcher: an outline among the stars, behind the branches. He stays a while, his eyes light up now and then,
+   he fades away and comes back somewhere else, sometimes mirrored ---- */
+const UATU = { im: null, eye: null, W: 3300, H: 3158, home: [[34150, 8500], [36450, 7600]], // top-left corner: release order, chronology
+  EB: [250 / 1740, 250 / 1665, 840 / 1740, 590 / 1665], // where the lit eyes go in the picture
+  BB: [[0.18, 0.075, 0.665, 0.5], [0.1, 0.5, 0.9, 0.92]], // the visible figure in the picture: head, shoulders
+  sp: null, lay: -1, here: true, a: 0, until: 0, on: false, t0: 0, len: 0, k: 0, bl: 0, last: 0, tm: 0 };
+function uatuLoad(){
+  const a = new Image(), b = new Image(); let n = 0; const ok = () => { if (++n === 2){ UATU.im = a; UATU.eye = b; schedule(); } };
+  a.onload = b.onload = ok; a.src = 'sky/obj/osservatore-v3.webp'; b.src = 'sky/obj/osservatore-occhi-v3.webp';
+}
+setTimeout(uatuLoad, 2500);
+const uatuBox = (p, B, m = 50) => { const w = UATU.W * p.s, h = UATU.H * p.s; return [p.x + (p.f ? 1 - B[2] : B[0]) * w - m, p.y + B[1] * h - m, p.x + (p.f ? 1 - B[0] : B[2]) * w + m, p.y + B[3] * h + m]; };
+// never over names, logos or planets: only over empty sky and, at most, behind a branch
+function uatuFree(p, its){
+  for (const B of UATU.BB){
+    const b = uatuBox(p, B); if (b[0] < 0 || b[1] < 0 || b[2] > doc.w || b[3] > doc.h) return false;
+    for (const i of its) if (i.x < b[2] && i.x + i.w > b[0] && i.y < b[3] && i.y + i.h > b[1]) return false;
+  }
+  return true;
+}
+function uatuPick(home){
+  const U = UATU, its = doc.items.filter(i => i.t !== 'line'), h = U.home[doc.chr ? 1 : 0], H = { x: h[0], y: h[1], s: 1, f: false }, old = U.sp;
+  const far = p => !old || Math.hypot(p.x - old.x, p.y - old.y) > 3000;
+  if ((home || (Math.random() < 0.2 && far(H))) && uatuFree(H, its)) return H;
+  // half of the times he looks for a place in what is on screen now, otherwise anywhere
+  const a = s2w(0, 0), b = s2w(stageRect.width, stageRect.height), near = Math.random() < 0.5, fifth = Math.floor(Math.random() * 5); // every stretch of the map gets its turn
+  for (let n = 0; n < 900; n++){
+    const s = 0.6 + Math.random() * 0.4, w = U.W * s, hh = U.H * s, v = near && n < 300, q = !v && n < 700;
+    const x0 = v ? Math.max(0, a.x) : q ? doc.w * fifth / 5 : 0, x1 = v ? Math.min(doc.w, b.x) : q ? doc.w * (fifth + 1) / 5 : doc.w, y0 = v ? Math.max(0, a.y) : 0, y1 = v ? Math.min(doc.h, b.y) : doc.h;
+    if (x1 - x0 < w * 0.8 || y1 - y0 < hh * 0.85){ if (v) n = 299; continue; }
+    const p = { x: x0 - w * 0.1 + Math.random() * (x1 - x0 - w * 0.8), y: y0 - hh * 0.07 + Math.random() * (y1 - y0 - hh * 0.86), s, f: false };
+    // he looks to the left; mirrored, to the right: mostly towards the middle of the map
+    const m = (p.x + w / 2) / doc.w; p.f = Math.random() < (m < 0.35 ? 0.85 : m > 0.65 ? 0.2 : 0.5);
+    if (far(p) && uatuFree(p, its)) return p;
+  }
+  return uatuFree(H, its) ? H : null;
+}
+function uatuStep(now){
+  const U = UATU, gap = now - (U.last || now), dt = Math.min(100, gap), R = (a, b) => a + Math.random() * (b - a); U.last = now;
+  if (gap > 25000){ U.until += gap; U.t0 += gap; if (U.bl) U.bl += gap; } // nobody was looking: time stood still
+  const lay = doc.chr ? 1 : 0;
+  if (U.lay !== lay){ U.lay = lay; U.sp = uatuPick(true); U.here = true; U.a = U.k = 0; U.on = false; U.t0 = now; U.len = 3200; U.bl = 0; U.until = now + R(40000, 70000); }
+  if (now > U.until){
+    if (U.here){ U.here = false; U.until = now + R(9000, 24000); }
+    else { U.sp = uatuPick(false); U.here = !!U.sp; U.on = false; U.t0 = now; U.len = 3200; U.bl = 0; U.until = now + (U.here ? R(35000, 75000) : 20000); }
+  }
+  const leaving = !U.here || U.until - now < 2600; // the eyes go out first, then the outline
+  if (leaving){ U.on = false; U.t0 = now; U.len = 3200; }
+  else if (now - U.t0 > U.len){ U.on = !U.on; U.t0 = now; U.len = U.on ? R(5000, 10000) : R(5000, 13000); U.bl = U.on ? now + R(2400, 4400) : 0; }
+  U.a = clamp(U.a + (U.here ? dt / 2800 : -dt / 2600), 0, 1);
   U.k += ((U.on ? 1 : 0) - U.k) * (1 - Math.exp(-dt / (U.on ? 420 : 750)));
   const b = U.bl ? Math.abs(now - U.bl) / 130 : 9;
   return U.k * (0.93 + 0.07 * Math.sin(now / 620)) * (b < 1 ? 0.12 + 0.88 * b * b : 1);
 }
 FXH.push((c, d, X, Y, now) => {
-  const o = UATU.o; if (!o || TEMA.day || !LAY.stars || stage.classList.contains('chr-morph')) return false;
-  const at = doc.chr && o.c || [o.x, o.y], b = o.e.b, x0 = X(at[0] - o.w / 2 + b[0] * o.w), y0 = Y(at[1] - o.h / 2 + b[1] * o.h), w = b[2] * o.w * view.z * d, h = b[3] * o.h * view.z * d;
-  if (x0 > fxC.width || y0 > fxC.height || x0 + w < 0 || y0 + h < 0) return false;
-  const still = reduced(), a = still ? 0.8 : uatuGlow(now);
-  if (a > 0.01){ c.save(); c.globalAlpha = Math.min(1, a); c.drawImage(UATU.im, x0, y0, w, h); c.restore(); }
-  return !still;
+  const U = UATU; if (!U.im || TEMA.day || !LAY.stars) return false;
+  if (stage.classList.contains('chr-morph')){ U.lay = -1; return false; }
+  const still = reduced(); let e = 0.8;
+  if (still){ if (U.lay !== (doc.chr ? 1 : 0)){ U.lay = doc.chr ? 1 : 0; U.sp = uatuPick(true); } U.a = 1; } else e = uatuStep(now);
+  const p = U.sp, z = view.z * d; let seen = false;
+  if (p && U.a > 0.004){
+    const x = X(p.x), y = Y(p.y), w = U.W * p.s * z, h = U.H * p.s * z, W = fxC.width, Hh = fxC.height;
+    if (x < W && y < Hh && x + w > 0 && y + h > 0){
+      seen = true;
+      c.save();
+      // behind the branches: the lines are cut out of what gets painted
+      c.beginPath(); c.rect(Math.max(0, x), Math.max(0, y), Math.min(W, x + w) - Math.max(0, x), Math.min(Hh, y + h) - Math.max(0, y)); c.clip();
+      const q = Math.max(1.5 * d, 2.2 * z), wx = p.x + U.W * p.s, wy = p.y + U.H * p.s;
+      for (const l of doc.items){
+        if (l.t !== 'line' || Math.max(l.x1, l.x2) < p.x || Math.min(l.x1, l.x2) > wx || Math.max(l.y1, l.y2) < p.y || Math.min(l.y1, l.y2) > wy) continue;
+        const a0 = X(Math.min(l.x1, l.x2)) - q, b0 = Y(Math.min(l.y1, l.y2)) - q, a1 = X(Math.max(l.x1, l.x2)) + q, b1 = Y(Math.max(l.y1, l.y2)) + q;
+        c.beginPath(); c.rect(-9, -9, W + 18, Hh + 18); c.rect(a0, b0, a1 - a0, b1 - b0); c.clip('evenodd');
+      }
+      const s = U.a * U.a * (3 - 2 * U.a) * (PATH || filterOn() ? 0.35 : 1);
+      if (p.f){ c.translate(2 * x + w, 0); c.scale(-1, 1); }
+      c.globalAlpha = s; c.drawImage(U.im, x, y, w, h);
+      if (e > 0.01){ const b = U.EB; c.globalAlpha = Math.min(1, e) * s; c.drawImage(U.eye, x + b[0] * w, y + b[1] * h, b[2] * w, b[3] * h); }
+      c.restore();
+    }
+  }
+  if (still) return false;
+  // away or out of sight: no need to keep drawing, just wake up when something is due
+  if (!seen && !U.tm) U.tm = setTimeout(() => { U.tm = 0; schedule(); }, clamp(U.until - now + 50, 400, 20000));
+  return seen;
 });
 const RGBC = new Map();
 function rgbOf(hex){
@@ -8429,7 +8490,7 @@ function chrDraw2(u){
   c.fillStyle = '#000'; c.fillRect(0, 0, cw, ch);
   // the same sky as the map, stretched from the height of one map to the other's
   const hA = (CHR.on ? CHR.orig : doc).h, hB = CHR.cdoc ? CHR.cdoc.h : hA;
-  skyDraw(c, cw, ch, d, z, tx, ty, hA + (hB - hA) * ease.ioS(u), 1, ease.ioS(u));
+  skyDraw(c, cw, ch, d, z, tx, ty, hA + (hB - hA) * ease.ioS(u), 1);
   const px = tx * 0.02 * d, py = ty * 0.02 * d;
   c.fillStyle = '#fff';
   for (const st of CHR.stars){ c.globalAlpha = st[3] * 0.6; const r = st[2] * d; c.fillRect(((st[0] * cw + px) % cw + cw) % cw, ((st[1] * ch + py) % ch + ch) % ch, r, r); }
@@ -8900,7 +8961,7 @@ function mvDraw(u, now){
   const fly = MV.morph && u < 1 ? MV.morph : null;
   const aSpace = fly ? smooth(0.04, 0.5, u) : 1;
   // the map's own sky stays under the morph until deep space takes over
-  if (fly && aSpace < 0.99) skyDraw(c, W, H, d, z, view.tx, view.ty, doc.h, 1, doc.chr ? 1 : 0);
+  if (fly && aSpace < 0.99) skyDraw(c, W, H, d, z, view.tx, view.ty, doc.h, 1);
   if (aSpace > 0.01){ mvBackground(c, W, H, d, z, aSpace, t); c.globalAlpha = 1; }
   const show = smooth(0.3, 0.9, u);
   // family clouds
