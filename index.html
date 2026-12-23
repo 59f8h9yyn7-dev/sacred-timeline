@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '59'; // same number as VERSION in sw.js and the files in app/
+const APPV = '60'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2511,7 +2511,7 @@ function STLCore(env){
     return B;
   }
   async function loadSky(){
-    const d = await env.json(S.base + 'sky/sky.json');
+    const d = await env.json(S.base + 'sky/sky-v2.json');
     const n = d.stars.n, X = b64(d.stars.x, Uint16Array), Y = b64(d.stars.y, Int16Array), M = b64(d.stars.m, Int16Array), C = b64(d.stars.c, Int16Array);
     const list = [];
     for (let i = 0; i < n; i++) list.push([X[i], Y[i] - 1200, bandIdx(M[i] / 100), colorIdx(C[i] / 1000)]);
@@ -2643,8 +2643,10 @@ function STLCore(env){
     }
     // 3. nebulae, galaxies, black holes
     c.globalAlpha = 1;
-    if (!S.day) for (const o of D.obj){
-      for (let k = k0; k <= k1; k++){
+    if (!S.day) for (let o of D.obj){
+      // map: placed in the map's own coordinates (the Watcher next to What If; c = where he stands in the chronology), once, not repeated with the sky
+      const one = !!o.map, at = S.chr && o.c || [o.x, o.y]; if (one) o = { f: o.f, a: o.a, x: at[0] / T.k, y: (at[1] - T.oy) / T.k, w: o.w / T.k, h: o.h / T.k };
+      for (let k = one ? 0 : k0; k <= (one ? 0 : k1); k++){
         const cx = o.x + k * SW;
         if (cx + o.w / 2 < wx0 || cx - o.w / 2 > wx1 || o.y + o.h / 2 < wy0 || o.y - o.h / 2 > wy1) continue;
         const p = 'sky/obj/' + o.f, im = src(p);
@@ -2945,7 +2947,7 @@ function STLCore(env){
         if (m.order){ const seen = new Set(); const out = []; for (const id of m.order){ const it = S.byId.get(id); if (it && !seen.has(id)){ seen.add(id); out.push(it); } } for (const it of S.items) if (!seen.has(it.id)) out.push(it); S.items = out; }
         if (m.hidden) S.hidden = new Set(m.hidden);
         if (m.media) Object.assign(S.media, m.media);
-        if (m.w) S.w = m.w; if (m.h) S.h = m.h;
+        if (m.w) S.w = m.w; if (m.h) S.h = m.h; if (m.chr != null) S.chr = m.chr;
         if (m.dpr){ S.dpr = m.dpr; S.labels.clear(); }
         if (m.cal) for (const k in m.cal){ S.cal.set(k, m.cal[k]); S.miss.delete(k); }
         if (m.lc) S.lc = new Map(Object.entries(m.lc));
@@ -3177,7 +3179,7 @@ function flushSync(){
     cv++;
     const cal = calFor(doc.items);
     renderer.send({ t: 'items', items: doc.items });
-    renderer.send({ t: 'sync', media: doc.media, w: doc.w, h: doc.h, hidden: [...loose], cal: cal || undefined });
+    renderer.send({ t: 'sync', media: doc.media, w: doc.w, h: doc.h, chr: doc.chr ? 1 : 0, hidden: [...loose], cal: cal || undefined });
     looseSent = new Set(loose); sync.hidden = false;
     boxes.clear(); for (const it of doc.items) boxes.set(it.id, vbox(it));
     invalidate([], true);
@@ -8223,15 +8225,15 @@ function snapDraw(c, S, z, tx, ty, a, d){
 const SKY = { d: null, im: null, obj: [], go: false };
 function skyLoad(){
   if (SKY.go) return; SKY.go = true;
-  fetchJson('sky/sky.json').then(D => {
+  fetchJson('sky/sky-v2.json').then(D => {
     if (!D || !D.paint) return;
     SKY.d = { W: D.W, y0: D.y0, h: D.h };
     const im = new Image(); im.decoding = 'async'; im.onload = () => { SKY.im = im; }; im.src = 'sky/' + D.paint.o;
-    SKY.obj = (D.obj || []).map(o => { const m = new Image(); m.decoding = 'async'; m.src = 'sky/obj/' + o.f; return { x: o.x, y: o.y, w: o.w, h: o.h, a: o.a, im: m }; });
+    SKY.obj = (D.obj || []).map(o => { const m = new Image(); m.decoding = 'async'; m.src = 'sky/obj/' + o.f; return { x: o.x, y: o.y, w: o.w, h: o.h, a: o.a, map: o.map, c: o.c, im: m }; });
   }).catch(() => { SKY.go = false; });
 }
 setTimeout(skyLoad, 4000);
-function skyDraw(c, W, H, d, z, tx, ty, mh, a){
+function skyDraw(c, W, H, d, z, tx, ty, mh, a, cu = 0){
   const D = SKY.d; if (!D || !SKY.im || !LAY.stars || a <= 0.01) return;
   const k = Math.max(1, (mh + 600) / (D.h - 1400)), oy = mh / 2 - (D.y0 + D.h / 2) * k, zd = z * d * k, sw = D.W * zd;
   const X0 = tx * d, Y0 = (oy * z + ty) * d, top = Y0 + D.y0 * zd, hh = D.h * zd;
@@ -8239,10 +8241,11 @@ function skyDraw(c, W, H, d, z, tx, ty, mh, a){
   const i0 = Math.floor(-X0 / sw), i1 = Math.floor((W - X0) / sw);
   c.globalAlpha = a;
   for (let i = i0; i <= i1; i++) c.drawImage(SKY.im, X0 + i * sw, top, sw + 1, hh);
-  for (const o of SKY.obj){
+  for (let o of SKY.obj){
+    const one = !!o.map, at = o.c || [o.x, o.y]; if (one) o = { im: o.im, a: o.a, x: (o.x + (at[0] - o.x) * cu) / k, y: (o.y + (at[1] - o.y) * cu - oy) / k, w: o.w / k, h: o.h / k };
     if (!o.im.complete || !o.im.naturalWidth) continue;
     c.globalCompositeOperation = o.a ? 'source-over' : 'screen';
-    for (let i = i0 - 1; i <= i1 + 1; i++){ const x = X0 + (o.x + i * D.W - o.w / 2) * zd, y = Y0 + (o.y - o.h / 2) * zd, w = o.w * zd, h = o.h * zd; if (x > W || y > H || x + w < 0 || y + h < 0) continue; c.drawImage(o.im, x, y, w, h); }
+    for (let i = one ? 0 : i0 - 1; i <= (one ? 0 : i1 + 1); i++){ const x = X0 + (o.x + i * D.W - o.w / 2) * zd, y = Y0 + (o.y - o.h / 2) * zd, w = o.w * zd, h = o.h * zd; if (x > W || y > H || x + w < 0 || y + h < 0) continue; c.drawImage(o.im, x, y, w, h); }
   }
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
 }
@@ -8304,7 +8307,7 @@ function chrDoc(O){
   const D = CHR.data, items = [];
   for (const it of O.items){ const p = D.pos[it.id]; if (p) items.push({ ...it, x: p[0], y: p[1] }); }
   for (const a of D.add) items.push({ ...a });
-  return { ...O, items, w: D.w, h: D.h };
+  return { ...O, items, w: D.w, h: D.h, chr: 1 };
 }
 function chrPrep(){
   skyLoad();
@@ -8405,7 +8408,7 @@ function chrDraw2(u){
   c.fillStyle = '#000'; c.fillRect(0, 0, cw, ch);
   // the same sky as the map, stretched from the height of one map to the other's
   const hA = (CHR.on ? CHR.orig : doc).h, hB = CHR.cdoc ? CHR.cdoc.h : hA;
-  skyDraw(c, cw, ch, d, z, tx, ty, hA + (hB - hA) * ease.ioS(u), 1);
+  skyDraw(c, cw, ch, d, z, tx, ty, hA + (hB - hA) * ease.ioS(u), 1, ease.ioS(u));
   const px = tx * 0.02 * d, py = ty * 0.02 * d;
   c.fillStyle = '#fff';
   for (const st of CHR.stars){ c.globalAlpha = st[3] * 0.6; const r = st[2] * d; c.fillRect(((st[0] * cw + px) % cw + cw) % cw, ((st[1] * ch + py) % ch + ch) % ch, r, r); }
@@ -8876,7 +8879,7 @@ function mvDraw(u, now){
   const fly = MV.morph && u < 1 ? MV.morph : null;
   const aSpace = fly ? smooth(0.04, 0.5, u) : 1;
   // the map's own sky stays under the morph until deep space takes over
-  if (fly && aSpace < 0.99) skyDraw(c, W, H, d, z, view.tx, view.ty, doc.h, 1);
+  if (fly && aSpace < 0.99) skyDraw(c, W, H, d, z, view.tx, view.ty, doc.h, 1, doc.chr ? 1 : 0);
   if (aSpace > 0.01){ mvBackground(c, W, H, d, z, aSpace, t); c.globalAlpha = 1; }
   const show = smooth(0.3, 0.9, u);
   // family clouds
