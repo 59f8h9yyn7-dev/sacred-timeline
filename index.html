@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '74'; // same number as VERSION in sw.js and the files in app/
+const APPV = '75'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4745,7 +4745,7 @@ function lineMeta(tid, li, c){
   const out = [];
   if (role && role.toLowerCase() !== 'zombie') out.push(role);
   if (alias.length && alias.join(' / ') !== (c.a || '')) out.push(alias.join(' / '));
-  for (const q of qual){ if (/^U-?\d+( \D.*)?$/i.test(q) || /^(imaginary|morta|morto)$/i.test(q)) continue; out.push(/^\d{4}$/.test(q) ? 'versione del ' + q : q); }
+  for (const q of qual){ if (/^U-?(TRN)?\d+( \D.*)?$/i.test(q) || /^(imaginary|morta|morto)$/i.test(q)) continue; out.push(/^\d{4}$/.test(q) ? 'versione del ' + q : q); }
   return out.join(' · ');
 }
 function fmtSoon(d){ return +d.slice(8, 10) + ' ' + MESI[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
