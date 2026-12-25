@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '73'; // same number as VERSION in sw.js and the files in app/
+const APPV = '74'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2439,7 +2439,7 @@ function STLCore(env){
     const lb = S.geo.lab.get(it.id), col = lb && lb.l ? colOf(lb.l) : S.acc, d = S.dpr;
     const top = lb && lb.top != null ? lb.top : it.y;
     const x = (it.x - ox) * s, y = (top - oy) * s, w = it.w * s, h = (Math.max(it.h, tot) + it.y - top) * s;
-    let txt = (it.txt || '').replace(/\s+/g, '');
+    let txt = (it.txt || '').includes('(') ? it.txt.trim() : (it.txt || '').replace(/\s+/g, '');
     if (/^U\d/i.test(txt)) txt = 'U-' + txt.slice(1);
     else if (lb && lb.pre) txt = 'U-' + txt;
     const cw = Math.min(w, Math.max(14 * s, w * 0.8));
@@ -4385,7 +4385,7 @@ insp.addEventListener('input', e => {
     const id = el.dataset.edit;
     mutate([id], () => {
       const it = byId.get(id); if (!it) return;
-      if (it.vert) it.txt = el.value.replace(/\s+/g, '');
+      if (it.vert) it.txt = el.value.includes('(') ? el.value.replace(/\s+/g, ' ').trim() : el.value.replace(/\s+/g, '');
       else it.txt = el.value;
       fitTextHeight(it);
     }, 'txt:' + id);
@@ -4745,7 +4745,7 @@ function lineMeta(tid, li, c){
   const out = [];
   if (role && role.toLowerCase() !== 'zombie') out.push(role);
   if (alias.length && alias.join(' / ') !== (c.a || '')) out.push(alias.join(' / '));
-  for (const q of qual){ if (/^U-?\d+$/i.test(q) || /^(imaginary|morta|morto)$/i.test(q)) continue; out.push(/^\d{4}$/.test(q) ? 'versione del ' + q : q); }
+  for (const q of qual){ if (/^U-?\d+( \D.*)?$/i.test(q) || /^(imaginary|morta|morto)$/i.test(q)) continue; out.push(/^\d{4}$/.test(q) ? 'versione del ' + q : q); }
   return out.join(' · ');
 }
 function fmtSoon(d){ return +d.slice(8, 10) + ' ' + MESI[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
@@ -5962,7 +5962,7 @@ function branchStyle(){
   for (const [tid, lb] of g.lab){
     if (!lb.l) continue;
     const t = byId.get(tid); if (!t) continue;
-    const code = (t.txt || '').replace(/\s+/g, '').replace(/^U-?/i, '').toUpperCase();
+    const code = (t.txt || '').replace(/\(.*$/, '').replace(/\s+/g, '').replace(/^U-?/i, '').toUpperCase();
     let c = null;
     if (/^\d+$/.test(code)) c = byUc.has(code) ? byUc.get(code).color : grpCol('unk');
     else if (/^(VUOTO|SPAZIO|TEMPORALE|QUANTUM|QUINTAPARETE)$/.test(code)) c = grpCol('mv');
@@ -10153,7 +10153,7 @@ function szBuild(){
   const H = doc.items.filter(i => i.t === 'line' && i.y1 === i.y2 && (i.w || 1) >= 0.5);
   const mains = H.filter(l => /^#fff(fff)?$/i.test(l.c || '') && Math.abs(l.x2 - l.x1) > doc.w * 0.5);
   const g = GEO(doc.items, doc.w, false), labCode = new Map();
-  for (const [tid, lb] of g.lab){ if (!lb.l) continue; const t = byId.get(tid); if (!t) continue; const code = (t.txt || '').replace(/\s+/g, '').replace(/^U-?/i, '').toUpperCase(); if (uniLabel(code) && !labCode.has(lb.l)) labCode.set(lb.l, code); }
+  for (const [tid, lb] of g.lab){ if (!lb.l) continue; const t = byId.get(tid); if (!t) continue; const code = (t.txt || '').replace(/\(.*$/, '').replace(/\s+/g, '').replace(/^U-?/i, '').toUpperCase(); if (uniLabel(code) && !labCode.has(lb.l)) labCode.set(lb.l, code); }
   const byUc = new Map(); for (const U of META.uni.values()){ const a = byUc.get(U.uc); const n = (META.lineInfo.get(U.key) || { prods: [] }).prods.length; if (!a || n > a.n) byUc.set(U.uc, { U, n }); }
   const logosOn = new Map();
   for (const [lid, hid] of g.logo){ const im = byId.get(lid); if (!im) continue; let a = logosOn.get(hid); if (!a) logosOn.set(hid, a = []); a.push({ x: im.x, y: im.y, r: im.x + im.w, b: im.y + im.h }); }

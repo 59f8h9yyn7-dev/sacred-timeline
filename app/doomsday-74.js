@@ -898,7 +898,7 @@ function ptTick(now){
 addEventListener('keydown', e => { const p = PT.p; if (!p || p.go) return; if (e.key === 'Escape'){ e.stopImmediatePropagation(); p.bye = true; } else if (e.key === 'Enter'){ e.stopImmediatePropagation(); ptEnter(); } }, true);
 
 /* ================= 11c. folding the map: hold the tag of a universe and the sheet bends until the two places touch ================= */
-const foName = t => /^\s*U-?\s*(TRN\s*\d+|\d+)\s*$/.exec(t || '');
+const foName = t => /^\s*U-?\s*(TRN\s*\d+|\d+)\s*(?:\(.*\))?\s*$/.exec(t || '');
 function foAt(p){ // the tag (or the branch) of a universe under the finger
   if (!META.ready || CHR.on) return null; const w = s2w(p.x, p.y), m = 15 / view.z; let best = null, bd = 1e9;
   for (const it of doc.items){ if (it.t !== 'text' || it.lh * view.z < 4.5) continue; if (w.x < it.x - m || w.x > it.x + it.w + m || w.y < it.y - m || w.y > it.y + it.h + m) continue; const q = foName(it.txt); if (!q) continue; const b = vbox(it), d = Math.hypot((b[0] + b[2]) / 2 - w.x, (b[1] + b[3]) / 2 - w.y); if (d < bd){ bd = d; best = { uc: q[1].replace(/\s/g, ''), x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }; } }
