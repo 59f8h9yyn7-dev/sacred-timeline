@@ -23,7 +23,7 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 - Nomi come appaiono in quel titolo; alias in grafia ufficiale (Peter Parker/Spider-Man); "(imaginary)" per visioni; alias metà italiani in italiano (Ciclope, Mystica).
 - Mai il solo alias (richiesta dell'utente, 21/12/2026): sempre `Nome civile/Alias` (Tony Stark/Iron Man), in ogni titolo nuovo; da solo resta solo chi ha un nome unico (Thor, Groot, Gamora) o un'identità non detta da quel titolo. Una lista con nomi più lunghi va allargata (`w`, `x` e `pos` in Cronologia), altrimenti il testo viene tagliato.
 - I due Strange dal nome quasi uguale (23/12/2026): Supreme Strange è quello della Terra-838 (Multiverso della Follia), Strange Supreme quello di What If (91233). Non scambiarli.
-- Etichette universo (`U-616`, chip verticali) attaccate al loro ramo; parentesi dei rami chiuse sul bordo del proprio elenco; gradini della linea 616 centrati tra i loghi.
+- Etichette universo (`U-616`, chip verticali) attaccate al loro ramo; parentesi dei rami chiuse sul bordo del proprio elenco; gradini larghi quanto il logo, su ogni linea compresa la 616 (richiesta dell'utente, 25/12/2026).
 - Niente targhette col nome del protagonista sopra le liste a media distanza: tolte su richiesta dell'utente il 22/12/2026, gli davano fastidio.
 - I rami non si incrociano mai. Un elenco sopra il logo ha i protagonisti in fondo (vicino al logo), uno sotto li ha in cima: se un titolo cambia lato l'elenco va ribaltato (testo, `idx`, righe in `ap`, `lhs`).
 - Ogni ramo è una verticale dalla linea bianca e poi una riga **dritta**, senza salite né discese (richiesta dell'utente, 20/12/2026); i gradini sono solo della linea 616.
