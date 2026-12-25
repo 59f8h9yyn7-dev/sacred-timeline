@@ -842,7 +842,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (prefers-reduced-motion:reduce){.ld-glass,.ld-glass .sa,.ld-glass .sb,.ld-glass .st{animation:none}.loading{transition:none}}
 
 /* ---------- layers over the map ---------- */
-#fxC{position:absolute;left:0;top:0;display:block;pointer-events:none}
+#fxC,#firmC{position:absolute;left:0;top:0;display:block;pointer-events:none}
 #rulerC{position:absolute;left:0;top:0;display:block;pointer-events:none;z-index:4}
 #rulerC[hidden]{display:none}
 #stage.ruled .banner,#stage.ruled .toolhint{top:42px}
@@ -1455,7 +1455,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #chrC.on{opacity:1;transition:none}
 #chrC.on.out{opacity:0;transition:opacity .5s ease}
 /* the drawing covers the map completely before the map is hidden, and the map is back under it before it fades: no gaps */
-#stage.chr-morph #mapC,#stage.chr-morph #fxC{opacity:0}
+#stage.chr-morph #mapC,#stage.chr-morph #fxC,#stage.chr-morph #firmC{opacity:0}
 #stage.chr-morph .mini{opacity:.3}
 .chr{position:absolute;z-index:18;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:3px;border-radius:999px;
   background:rgb(var(--hu) / .94);border:1px solid var(--rule);box-shadow:0 10px 28px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);user-select:none;-webkit-user-select:none}
@@ -1488,7 +1488,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #mvC{position:absolute;left:0;top:0;z-index:6;display:block;pointer-events:none;opacity:0}
 #mvC.on{opacity:1;transition:none}
 #mvC.on.out{opacity:0;transition:opacity .5s ease}
-#stage.mv-on #mapC,#stage.mv-on #fxC{opacity:0}
+#stage.mv-on #mapC,#stage.mv-on #fxC,#stage.mv-on #firmC{opacity:0}
 #stage.mv-on #brTip,#stage.mv-on .chr-note,#stage.mv-on .pathchip{display:none!important}
 .mini{transition:opacity .45s ease,visibility 0s}
 #stage.mv-on .mini{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility 0s .45s}
@@ -1923,6 +1923,7 @@ window.TEMA = (() => {
 
   <main id="stage" aria-label="Mappa Sacred Timeline">
     <canvas id="mapC"></canvas>
+    <canvas id="firmC" aria-hidden="true"></canvas>
     <canvas id="fxC"></canvas>
     <canvas id="gridC"></canvas>
     <div id="ov"></div>
@@ -1968,7 +1969,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '77'; // same number as VERSION in sw.js and the files in app/
+const APPV = '78'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5763,7 +5764,7 @@ function takeSnap(){
     try {
       const W = stageRect.width, H = stageRect.height, k = Math.min(1, 720 / Math.max(W, H));
       const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
-      const x = c.getContext('2d'); x.drawImage(mapC, 0, 0, c.width, c.height); x.drawImage(fxC, 0, 0, c.width, c.height);
+      const x = c.getContext('2d'); x.drawImage(mapC, 0, 0, c.width, c.height); if (FIRM.shown) x.drawImage(FIRM.cv, 0, 0, c.width, c.height); x.drawImage(fxC, 0, 0, c.width, c.height);
       store.set(SNAPKEY, JSON.stringify({ v: { z: view.z, tx: view.tx, ty: view.ty }, w: W, h: H, img: c.toDataURL('image/jpeg', 0.62) }));
     } catch {}
   }, 1500);
@@ -8204,7 +8205,7 @@ function mapSnap(){
     const ks = COARSE ? 0.5 : 1, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(mapC.width * ks)); cv.height = Math.max(1, Math.round(mapC.height * ks));
     // while the chronology drawing still covers the map (its last frame, at the map's own camera), that is what is on screen
     const over = stage.classList.contains('chr-morph') && chrC.classList.contains('on') && chrC.width === mapC.width && chrC.height === mapC.height;
-    const x = cv.getContext('2d'); if (over) x.drawImage(chrC, 0, 0, cv.width, cv.height); else { x.drawImage(mapC, 0, 0, cv.width, cv.height); x.drawImage(fxC, 0, 0, cv.width, cv.height); }
+    const x = cv.getContext('2d'); if (over) x.drawImage(chrC, 0, 0, cv.width, cv.height); else { x.drawImage(mapC, 0, 0, cv.width, cv.height); if (FIRM.shown) x.drawImage(FIRM.cv, 0, 0, cv.width, cv.height); x.drawImage(fxC, 0, 0, cv.width, cv.height); }
     // the year ruler stays put on screen: kept apart, it fades where it is
     let ru = null;
     if (!rulerC.hidden && rulerC.width && rulerC.height && getComputedStyle(rulerC).display !== 'none'){ ru = document.createElement('canvas'); ru.width = Math.max(1, Math.round(rulerC.width * ks)); ru.height = Math.max(1, Math.round(rulerC.height * ks)); ru.getContext('2d').drawImage(rulerC, 0, 0, ru.width, ru.height); }
@@ -8260,8 +8261,10 @@ setTimeout(uatuLoad, 2500);
 const uatuBox = (p, B, m = 50) => { const w = UATU.W * p.s, h = UATU.H * p.s; return [p.x + (p.f ? 1 - B[2] : B[0]) * w - m, p.y + B[1] * h - m, p.x + (p.f ? 1 - B[0] : B[2]) * w + m, p.y + B[3] * h + m]; };
 // never over names, logos or planets: only over empty sky and, at most, behind a branch
 function uatuFree(p, its){
+  const F = firmBox();
   for (const B of UATU.BB){
     const b = uatuBox(p, B); if (b[0] < 0 || b[1] < 0 || b[2] > doc.w || b[3] > doc.h) return false;
+    if (F && F.x < b[2] && F.x + F.w > b[0] && F.y < b[3] && F.y + F.h > b[1]) return false; // the face in the stars has that corner for itself
     for (const i of its) if (i.x < b[2] && i.x + i.w > b[0] && i.y < b[3] && i.y + i.h > b[1]) return false;
   }
   return true;
@@ -8331,6 +8334,127 @@ FXH.push((c, d, X, Y, now) => {
   if (!seen && !U.tm) U.tm = setTimeout(() => { U.tm = 0; schedule(); }, clamp(U.until - now + 50, 400, 20000));
   return seen;
 });
+/* ---- the firmament: next to the finale of What If 2, the face Strange left in his own universe (as in the last episode of season 3).
+   From far away there is only sky; coming closer, stars and dust gather along slow spirals, from the nebula upwards, and the eyes light up last.
+   Going away it comes apart again. It has a canvas of its own between the map and the effects, and the names are cut out of it, so it stays behind them.
+   Pictures and stars made by tools/firmamento.py from the user's still ---- */
+const FIRM = { cv: $('#firmC'), c: null, at: 'e1635', dx: 17, dy: -40, W: 700, H: 678, V: 1, // the list it leans on, offset from its corner, size on the map
+  IN: 0.24, OUT: 0.16, T: 9000, B: 3600, // zoom at which it gathers and comes apart; how long it takes, in ms
+  p: 0, on: false, shown: false, raf: 0, last: 0, go: 0, full: 0, key: '',
+  EY: [[540 / 1200, 353 / 1163, 0.7], [724 / 1200, 355 / 1163, 1.15], [915 / 1200, 201 / 1163, 1.25]] }; // the eyes and the great star beside the head
+const firmBox = () => { if (!doc || doc.chr) return null; const i = byId.get(FIRM.at); return i && i.t === 'text' ? { x: i.x + FIRM.dx, y: i.y + FIRM.dy, w: FIRM.W, h: FIRM.H } : null; };
+async function firmLoad(){
+  const F = FIRM; if (F.go) return; F.go = 1;
+  try {
+    const pic = u => new Promise((ok, no) => { const m = new Image(); m.onload = () => ok(m); m.onerror = no; m.src = u; });
+    const [D, neb, dust] = await Promise.all([fetchJson(`sky/firmamento-v${F.V}.json`), pic(`sky/obj/firmamento-nebula-v${F.V}.webp`), pic(`sky/obj/firmamento-polvere-v${F.V}.webp`)]);
+    let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    // when each point of the picture gets its turn, 0-1: first the chest, then the neck and the beard, the head, the tips of the collar
+    F.turn = (x, y) => clamp(0.1 + (1 - y) * 0.62 + Math.abs(x - 0.46) * 0.38 + 0.07 * Math.sin(x * 17 + y * 9) + 0.05 * Math.sin(y * 23 - x * 11), 0, 1);
+    const read = (s, star) => {
+      const b = atob(s), n = b.length / 7, A = { n, x: new Float32Array(n), y: new Float32Array(n), l: new Float32Array(n), r: new Float32Array(n), t: new Uint8Array(n), a: new Float32Array(n), q: new Float32Array(n), s: new Float32Array(n), sx: new Float32Array(n), sy: new Float32Array(n), ph: new Float32Array(n) };
+      for (let i = 0; i < n; i++){
+        const k = i * 7, B = j => b.charCodeAt(k + j), x = (B(0) * 256 + B(1)) / 65535, y = (B(2) * 256 + B(3)) / 65535;
+        A.x[i] = x - 0.5; A.y[i] = (y - 0.5) * F.H / F.W; A.l[i] = B(4) / 255; A.r[i] = B(5) / 255 * 4; A.t[i] = B(6);
+        A.a[i] = clamp(F.turn(x, y) * 0.52 + (rnd() - 0.5) * 0.14, 0, 0.56); A.q[i] = 0.3 + rnd() * 0.12; // start and length of its journey
+        A.s[i] = (0.9 + rnd() * 1.5) * (rnd() < 0.22 ? -0.45 : 1); // how far round it comes from
+        const u = rnd() * 6.283, v = 0.12 + rnd() * (star ? 0.34 : 0.26); A.sx[i] = Math.cos(u) * v; A.sy[i] = Math.sin(u) * v; A.ph[i] = rnd() * 6.283;
+      }
+      return A;
+    };
+    F.st = read(D.s, true); F.gr = read(D.g, false); F.neb = neb; F.dust = dust;
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    F.TINT = ['112,160,255', '206,224,255', '255,246,226'];
+    F.glow = F.TINT.map(t => { const c = cv(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.09, `rgba(${t},0.95)`); r.addColorStop(0.22, `rgba(${t},0.26)`); r.addColorStop(0.5, `rgba(${t},0.05)`); r.addColorStop(1, `rgba(${t},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c; });
+    { const c = F.ray = cv(256, 256), g = c.getContext('2d'); g.globalCompositeOperation = 'lighter'; // a bright star: long light across, short light up and down
+      for (const [a, b, o] of [[128, 3.2, 0.9], [2.6, 52, 0.75], [30, 30, 0.6]]){ g.save(); g.translate(128, 128); g.scale(a / 128, b / 128); const r = g.createRadialGradient(0, 0, 0, 0, 0, 128); r.addColorStop(0, `rgba(235,243,255,${o})`); r.addColorStop(0.25, `rgba(150,190,255,${o * 0.42})`); r.addColorStop(1, 'rgba(90,140,255,0)'); g.fillStyle = r; g.fillRect(-128, -128, 256, 256); g.restore(); } }
+    // the dust appears point by point where its turn has come: a small mask, stretched over the picture
+    F.mk = cv(105, 102); F.mc = F.mk.getContext('2d'); F.mi = F.mc.createImageData(105, 102); F.mt = new Float32Array(105 * 102);
+    for (let y = 0, i = 0; y < 102; y++) for (let x = 0; x < 105; x++, i++) F.mt[i] = F.turn((x + 0.5) / 105, (y + 0.5) / 102) * 0.5 + 0.3 + (rnd() - 0.5) * 0.05;
+    F.wk = cv(dust.width, dust.height); F.wc = F.wk.getContext('2d');
+    F.c = F.cv.getContext('2d'); F.go = 2; schedule();
+  } catch (e){ console.error(e); F.go = 0; F.wait = performance.now() + 20000; }
+}
+// is it in front of us, close enough? Returns the share of the screen (or of itself) that shows
+function firmSeen(B){
+  const z = view.z, W = stageRect.width, H = stageRect.height, x0 = B.x * z + view.tx, y0 = B.y * z + view.ty, x1 = x0 + B.w * z, y1 = y0 + B.h * z;
+  const w = Math.min(W, x1) - Math.max(0, x0), h = Math.min(H, y1) - Math.max(0, y0); return w <= 0 || h <= 0 ? 0 : w * h / Math.min(W * H, (x1 - x0) * (y1 - y0));
+}
+function firmDraw(now, still){
+  const F = FIRM, c = F.c, d = dprNow, W = Math.round(stageRect.width * d), H = Math.round(stageRect.height * d), B = firmBox(); if (!B) return;
+  if (F.cv.width !== W || F.cv.height !== H){ F.cv.width = W; F.cv.height = H; F.cv.style.width = stageRect.width + 'px'; F.cv.style.height = stageRect.height + 'px'; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, W, H); F.shown = true;
+  const z = view.z * d, X = x => (x * view.z + view.tx) * d, Y = y => (y * view.z + view.ty) * d, k = B.w * z, P = F.p, ez = u => u * u * u * (u * (u * 6 - 15) + 10), t = still ? 0 : now / 1000;
+  const cx = X(B.x + B.w / 2), cy = Y(B.y + B.h / 2) + (still ? 0 : Math.sin(t * 0.42) * 1.6 * z), bw = k, bh = B.h * z;
+  const dim = (PATH || filterOn() ? 0.35 : 1) * (1 - 0.3 * smooth(1.6, 4, view.z)); // very close the names come first
+  // a pool of deeper dark behind him, so the stars of the map do not mix with his
+  { const q = smooth(0.12, 0.75, P) * dim * 0.82; if (q > 0){ if (!F.pool){ const p = F.pool = document.createElement('canvas'), g = (p.width = p.height = 128, p.getContext('2d')), r = g.createRadialGradient(64, 64, 14, 64, 64, 64); r.addColorStop(0, 'rgba(2,3,8,1)'); r.addColorStop(0.62, 'rgba(2,3,8,.82)'); r.addColorStop(1, 'rgba(2,3,8,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); } c.globalAlpha = q; c.drawImage(F.pool, cx - bw * 0.52, cy - bh * 0.52, bw * 1.04, bh * 1.04); } }
+  c.globalCompositeOperation = 'lighter'; c.imageSmoothingQuality = 'high';
+  // the nebula breathes in first and gives the light the stars come from
+  const nb = ez(clamp(P / 0.5, 0, 1)); if (nb > 0){ const s = 1.22 - 0.22 * nb + (still ? 0 : 0.012 * Math.sin(t * 0.31)), w = bw * s, h = bh * s; c.globalAlpha = nb * dim * (still ? 0.85 : 0.82 + 0.08 * Math.sin(t * 0.5)); c.drawImage(F.neb, cx - w / 2 + (still ? 0 : Math.sin(t * 0.23) * 4 * z), cy - h / 2 + (1 - nb) * 0.06 * bh, w, h); }
+  // the finest dust, a picture
+  if (P > 0.3){
+    let src = F.dust;
+    if (P < 1){ const m = F.mi.data, T = F.mt; for (let i = 0; i < T.length; i++){ const u = clamp((P - T[i]) / 0.16, 0, 1); m[i * 4 + 3] = u * u * (3 - 2 * u) * 255; } F.mc.putImageData(F.mi, 0, 0); const w = F.wc, a = F.wk; w.globalCompositeOperation = 'copy'; w.drawImage(F.dust, 0, 0); w.globalCompositeOperation = 'destination-in'; w.drawImage(F.mk, 0, 0, a.width, a.height); src = a; }
+    c.globalAlpha = 0.72 * dim; c.drawImage(src, cx - bw / 2, cy - bh / 2, bw, bh);
+  }
+  // where a grain or a star is now: it comes in along an arc that closes on its place
+  const at = (A, i) => {
+    const u = clamp((P - A.a[i]) / A.q[i], 0, 1), e = ez(u), r = 1 - e; let x = A.x[i], y = A.y[i];
+    if (r > 0.0005){ const g = r * A.s[i], co = Math.cos(g), si = Math.sin(g), m = 1 + r * 0.55, px = x + A.sx[i] * r, py = y + A.sy[i] * r; x = (px * co - py * si) * m; y = (px * si + py * co) * m; }
+    at.x = cx + x * k; at.y = cy + y * k; at.e = e;
+  };
+  const gl = P < 1 ? smooth(0, 0.16, P) : 1; // at first they are just some more stars in the sky, faint
+  { const A = F.gr, step = k < 300 * d ? 2 : 1, Q = F.bk || (F.bk = Array.from({ length: 12 }, () => [])), q = clamp(k / 900, 0.8 * Math.min(1, d * 0.6), 1.35 * d);
+    for (const b of Q) b.length = 0;
+    for (let i = 0; i < A.n; i += step){ at(A, i); if (at.x < -4 || at.y < -4 || at.x > W + 4 || at.y > H + 4) continue; const l = A.l[i] * (0.16 + 0.84 * at.e) * gl; if (l < 0.03) continue; const b = Q[A.t[i] * 4 + Math.min(3, l * 4 | 0)]; b.push(at.x, at.y, Math.max(1, q * (0.7 + A.r[i]))); }
+    Q.forEach((b, j) => { if (!b.length) return; c.globalAlpha = dim * 0.62; c.fillStyle = `rgba(${F.TINT[j / 4 | 0]},${((j % 4) + 0.7) / 4})`; c.beginPath(); for (let i = 0; i < b.length; i += 3) c.rect(b[i] - b[i + 2] / 2, b[i + 1] - b[i + 2] / 2, b[i + 2], b[i + 2]); c.fill(); }); }
+  { const A = F.st, sw = still ? -9 : ((now - F.full) / 11000 % 1) * 4.2 - 1.2; // now and then a soft light runs across the face
+    for (let i = 0; i < A.n; i++){
+      at(A, i); const r = Math.max(1.9 * d, (0.35 + A.r[i] * A.l[i]) * k / 215) * (0.85 + 0.15 * at.e); if (at.x < -r || at.y < -r || at.x > W + r || at.y > H + r) continue;
+      const w = (A.x[i] + A.y[i] - sw) / 0.2, tw = still ? 1 : 0.8 + 0.2 * Math.sin(t * (0.7 + (i % 7) * 0.27) + A.ph[i]) + (P >= 1 && w > -3 && w < 3 ? 0.55 * Math.exp(-w * w) : 0);
+      const pas = at.e > 0.02 && at.e < 0.98 ? 0.18 : 0; // on their way they are a little brighter
+      c.globalAlpha = Math.min(1, (A.l[i] ** 1.25 * (0.3 + 0.7 * at.e) * tw + pas) * gl * dim); c.drawImage(F.glow[A.t[i]], at.x - r, at.y - r, r * 2, r * 2);
+    } }
+  // the great star first, then the eyes open
+  F.EY.forEach(([ex, ey, s], i) => {
+    const f = clamp((P - [0.9, 0.93, 0.8][i]) / 0.07, 0, 1); if (f <= 0) return;
+    const pop = f < 1 ? Math.sin(f * Math.PI) * 0.8 : 0, pu = still ? 0.85 : 0.78 + 0.12 * Math.sin(t * 0.9 + i * 2.1) + 0.25 * Math.pow(Math.max(0, Math.sin(t * 0.37 + i * 0.4)), 24), R = k * 0.115 * s * (0.75 + 0.25 * f + pop * 0.7);
+    c.globalAlpha = Math.min(1, f * pu + pop) * dim; c.drawImage(F.ray, cx + (ex - 0.5) * bw - R, cy + (ey - 0.5) * bh - R, R * 2, R * 2);
+  });
+  // behind the names and the branches: they are cut out
+  c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = c.strokeStyle = '#000'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
+  const wx = B.x + B.w * 1.3, wy = B.y + B.h * 1.3, ax = B.x - B.w * 0.3, ay = B.y - B.h * 0.3;
+  if (F.mv !== META.v || F.near == null || F.doc !== doc){ F.mv = META.v; F.doc = doc; F.near = null; }
+  for (const i of F.near || (F.near = doc.items.filter(i => i.t === 'line' ? Math.max(i.x1, i.x2) > ax && Math.min(i.x1, i.x2) < wx && Math.max(i.y1, i.y2) > ay && Math.min(i.y1, i.y2) < wy : i.x + i.w > ax && i.x < wx && i.y + i.h > ay && i.y < wy))){
+    if (i.t === 'line'){ const q = Math.max(0.6 * d, ((i.w || 1) >= 0.5 ? 2 : 0.3) * z), a0 = X(Math.min(i.x1, i.x2)) - q, b0 = Y(Math.min(i.y1, i.y2)) - q; c.fillRect(a0, b0, X(Math.max(i.x1, i.x2)) + q - a0, Y(Math.max(i.y1, i.y2)) + q - b0); continue; }
+    if (i.t !== 'text' || i.vert){ c.fillRect(X(i.x), Y(i.y), i.w * z, i.h * z); continue; }
+    const R = textParts(i); let y = i.y;
+    for (let n = 0; n < R.length; n++){
+      const h = lineH(i, n), yb = Y(y + h / 2 + i.s * 0.35), xm = X(i.x + i.w / 2); y += h; if (yb < -20 * z || yb > H + 20 * z || !R[n]) continue;
+      if (i.s * z < 5 * d){ const w = R[n].length * i.s * 0.5 * z; c.globalAlpha = 0.75; c.fillRect(xm - w / 2, yb - i.s * 0.75 * z, w, i.s * z); c.globalAlpha = 1; continue; }
+      c.font = fontStr(i, i.s * z); c.lineWidth = i.s * 0.42 * z; const mw = (i.w - 1) * z; c.strokeText(R[n], xm, yb, mw); c.fillText(R[n], xm, yb, mw);
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+function firmTick(now, frame){
+  const F = FIRM, B = firmBox(), off = !B || TEMA.day || !LAY.stars || editing || !META.ready || stage.classList.contains('chr-morph') || stage.classList.contains('mv-on');
+  const s = off ? 0 : firmSeen(B), z = view.z;
+  if (!off && F.go === 0 && z > 0.1 && s > 0 && now > (F.wait || 0)) firmLoad();
+  const dt = Math.min(s > 0 ? 60 : 400, now - (F.last || now)); F.last = now;
+  if (off) F.p = 0, F.on = false; else F.on = F.go === 2 && s > (F.on ? 0.05 : 0.22) && z > (F.on ? F.OUT : F.IN);
+  const still = reduced(), was = F.p; if (still) F.p = F.on ? 1 : 0; else F.p = clamp(F.p + (F.on ? dt / F.T : -dt / F.B), 0, 1);
+  if (F.p >= 1 && was < 1) F.full = now;
+  if (F.p <= 0 && !F.on){ if (F.shown){ F.shown = false; F.c.clearRect(0, 0, F.cv.width, F.cv.height); } F.cv.style.display = 'none'; return; }
+  F.cv.style.display = '';
+  if (s > 0 || F.shown) firmDraw(now, still);
+  if (still) return;
+  // while it gathers, every frame; once it is there it only glitters, and half of them are enough
+  if (!F.raf) F.raf = F.p < 1 ? requestAnimationFrame(firmRun) : setTimeout(() => { F.raf = requestAnimationFrame(firmRun); }, s > 0 ? 34 : 300);
+}
+function firmRun(){ FIRM.raf = 0; if (document.hidden){ FIRM.last = 0; return; } if (!$('#cardWrap').hidden){ FIRM.last = 0; FIRM.raf = setTimeout(firmRun, 300); return; } firmTick(performance.now()); }
+HOOK.frame.push(now => firmTick(performance.now(), true));
 /* ---- the planets turn: flat pictures drawn over the photos, only the surface slides inside the disc. The photo stays below
    (it comes back in Modifica, in Cronologia and with "riduci movimento"). Surfaces made by tools/pianeti.py ---- */
 const PIAN = [ // id, photo it replaces, surface, disc in the photo (cx, cy, rx, ry, photo width), tilt, longitude at the start, seconds for a turn, light
