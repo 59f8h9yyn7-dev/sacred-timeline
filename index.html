@@ -1969,7 +1969,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '79'; // same number as VERSION in sw.js and the files in app/
+const APPV = '80'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2277,7 +2277,7 @@ function STLCore(env){
     }
     // universe names ("U-616", a column "U41578", "?"): a chip in the colour of the branch next to them
     const V = br.filter(l => !isH(l));
-    const ULINE = /^(U\s?-?\s?[0-9A-Z∞][\w.∞-]*|\?|QUINTA PARETE)$/i;
+    const ULINE = /^(U\s?-?\s?[0-9A-Z∞][\w.∞-]*|(?:U-)?\?|QUINTA PARETE)$/i;
     const segDist = (l, b) => {
       const x0 = Math.min(l.x1, l.x2), x1 = Math.max(l.x1, l.x2), y0 = Math.min(l.y1, l.y2), y1 = Math.max(l.y1, l.y2);
       const dx = Math.max(0, x0 - b[2], b[0] - x1), dy = Math.max(0, y0 - b[3], b[1] - y1); return Math.hypot(dx, dy);
@@ -8268,7 +8268,7 @@ function skyDraw(c, W, H, d, z, tx, ty, mh, a){
 }
 /* ---- the Watcher: an outline among the stars, behind the branches. He stays a while, his eyes light up now and then,
    he fades away and comes back somewhere else, sometimes mirrored ---- */
-const UATU = { im: null, eye: null, W: 3300, H: 3158, home: [[34150, 8500], [36450, 7600]], // top-left corner: release order, chronology
+const UATU = { im: null, eye: null, W: 3300, H: 3158, home: [[34150, 8800], [36450, 7600]], // top-left corner: release order, chronology
   EB: [250 / 1740, 250 / 1665, 840 / 1740, 590 / 1665], // where the lit eyes go in the picture
   BB: [[0.18, 0.075, 0.665, 0.5], [0.1, 0.5, 0.9, 0.92]], // the visible figure in the picture: head, shoulders
   sp: null, lay: -1, here: true, a: 0, until: 0, on: false, t0: 0, len: 0, k: 0, bl: 0, last: 0, tm: 0 };
