@@ -19,6 +19,7 @@ if new != now:
         g = re.sub(r'-\d+\.js$', f'-{new}.js', f)
         if g != f: os.rename('app/' + f, 'app/' + g)
 print('versione', new)
+subprocess.run([sys.executable, 'tools/loghi.py']) # i loghi dei titoli per l'album
 # l'elenco dei file da tenere per usare l'app senza rete (U06), con il loro peso
 import json
 F = []
