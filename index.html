@@ -1968,7 +1968,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '70'; // same number as VERSION in sw.js and the files in app/
+const APPV = '71'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2276,7 +2276,7 @@ function STLCore(env){
     }
     // universe names ("U-616", a column "U41578", "?"): a chip in the colour of the branch next to them
     const V = br.filter(l => !isH(l));
-    const ULINE = /^(U\s?-?\s?[0-9A-Z∞][\w.∞-]*|\?)$/i;
+    const ULINE = /^(U\s?-?\s?[0-9A-Z∞][\w.∞-]*|\?|QUINTA PARETE)$/i;
     const segDist = (l, b) => {
       const x0 = Math.min(l.x1, l.x2), x1 = Math.max(l.x1, l.x2), y0 = Math.min(l.y1, l.y2), y1 = Math.max(l.y1, l.y2);
       const dx = Math.max(0, x0 - b[2], b[0] - x1), dy = Math.max(0, y0 - b[3], b[1] - y1); return Math.hypot(dx, dy);
@@ -4751,7 +4751,7 @@ function lineMeta(tid, li, c){
 function fmtSoon(d){ return +d.slice(8, 10) + ' ' + MESI[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
 function caseNo(c, ci){ const u = c.uc === '∞' ? 'MV' : c.uc === '?' ? 'X' : (c.uc || '616'); return u + '/' + String(ci + 1).padStart(4, '0'); }
 const SUB = { TVA: 'Fuori dal tempo', VUOTO: 'Il Vuoto', LOGAN: 'Variante di Logan', CORPS: 'Deadpool Corps', KANG: 'Consiglio dei Kang', Q: 'Regno Quantico', WI: 'What If…?', '∞': 'Multiverso', '?': 'Origine ignota', TRN1093: 'Anno 1602', '2012': 'Ramo del 2012', '2014': 'Ramo del 2014', '1868': 'Ramo del XIX sec.' };
-function stampSub(c){ const u = c.uc || '616'; return /^\d+$/.test(u) && u.length > 3 || u === '616' || u === '838' || u === '828' || u === '688' ? 'Terra-' + u : SUB[u] || u; }
+function stampSub(c){ if (c.us === 'Quinta parete') return c.us; const u = c.uc || '616'; return /^\d+$/.test(u) && u.length > 3 || u === '616' || u === '838' || u === '828' || u === '688' ? 'Terra-' + u : SUB[u] || u; }
 function stampText(c){
   const k = c.k || 'sl';
   if (k === 'tva') return /Vuoto|potat/i.test(c.u || '') ? 'Potato' : /Ramo/i.test(c.u || '') ? 'Ramo temporale' : /Fine del Tempo/i.test(c.u || '') ? 'Fine del tempo' : 'TVA';
@@ -5965,7 +5965,7 @@ function branchStyle(){
     const code = (t.txt || '').replace(/\s+/g, '').replace(/^U-?/i, '').toUpperCase();
     let c = null;
     if (/^\d+$/.test(code)) c = byUc.has(code) ? byUc.get(code).color : grpCol('unk');
-    else if (/^(VUOTO|SPAZIO|TEMPORALE|QUANTUM)$/.test(code)) c = grpCol('mv');
+    else if (/^(VUOTO|SPAZIO|TEMPORALE|QUANTUM|QUINTAPARETE)$/.test(code)) c = grpCol('mv');
     else if (code === 'DISNEY-XD') c = grpCol('anim');
     if (c && !labCol.has(lb.l)) labCol.set(lb.l, c);
   }
