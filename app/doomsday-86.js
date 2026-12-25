@@ -969,11 +969,12 @@ HOOK.lay.push(el => {
   sc.insertAdjacentHTML('afterbegin', `<h5>Doomsday</h5><div class="lp-g"><span>Tema</span><div>${ch('tema', [['anno', 'Un anno verso l\'oro'], ['destino', 'Destino'], ['oro', 'God Emperor'], ['classico', 'Classico']], TEMA.id)}</div></div>${TEMA.id === 'anno' ? `<p class="lp-n">Giorno ${gg} di 364: il verde vira piano verso l'oro, fino a Secret Wars.</p>` : ''}
     <div class="lp-g"><span>Apertura</span><div>${ch('aper', [['bang', 'Big bang'], ['no', 'Nessuna']], introPref())}</div></div>
     <div class="lp-tg"><label><input type="checkbox" data-dweb${DD.web ? ' checked' : ''}><span><b>La ragnatela</b><small>un filo da ogni universo del film fino a Doomsday: pizzicalo</small></span></label></div>
-    <div class="lp-row"><button class="lp-b" data-dr="vetro">Sala dei trofei</button><button class="lp-b" data-dr="bw">Battleworld</button><button class="lp-b" data-dr="stark">Le facce di Stark</button><button class="lp-b" data-dr="cielo">L'altra Terra in cielo</button><button class="lp-b" data-dr="portale">Portale</button></div><p class="lp-n">Il portale si apre anche disegnando un cerchio col dito sulla mappa: dentro c'è il Mondo 616. Tieni premuta la targhetta di un universo (per esempio U-828 sotto Doomsday) e la mappa si piega fin lì.</p>`);
+    <div class="lp-row"><button class="lp-b" data-dr="vetro">Sala dei trofei</button><button class="lp-b" data-dr="bw">Battleworld</button><button class="lp-b" data-dr="stark">Le facce di Stark</button><button class="lp-b" data-dr="album">Archivio delle varianti</button><button class="lp-b" data-dr="cielo">L'altra Terra in cielo</button><button class="lp-b" data-dr="portale">Portale</button></div><p class="lp-n">Il portale si apre anche disegnando un cerchio col dito sulla mappa: dentro c'è il Mondo 616. Tieni premuta la targhetta di un universo (per esempio U-828 sotto Doomsday) e la mappa si piega fin lì.</p>`);
 });
 $('#layP').addEventListener('click', e => {
   const b = e.target.closest('[data-dt],[data-dr]'); if (!b) return; e.stopImmediatePropagation();
   if (b.dataset.dr === 'portale'){ closeLayP(); if (!MV.on) ptOpen(innerWidth / 2, innerHeight * 0.42, Math.min(innerWidth, innerHeight) * 0.3); else toast('Il portale si apre dalla mappa'); return; }
+  if (b.dataset.dr === 'album'){ closeLayP(); needApp('album').then(() => alOpen(), appMiss); return; }
   if (b.dataset.dr){ ddPlay(b.dataset.dr); return; }
   if (b.dataset.dt === 'tema') setTema(b.dataset.k, e.clientX || innerWidth / 2, e.clientY || innerHeight / 2); else { store.set(APERKEY, b.dataset.k); renderLayP(); }
 }, true);
