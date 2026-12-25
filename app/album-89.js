@@ -122,16 +122,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cv-f{font-size:calc(var(--cw)*.04)}.cv-f .cf{will-change:transform}
 .cv-f,.cv-b{position:absolute;inset:0;border-radius:calc(var(--cw)*.055);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#15100d}
 .cv-f canvas,.cv-f>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cv-b{transform:rotateY(180deg);padding:1.4em 1.35em 1.1em;display:flex;flex-direction:column;color:#f7ead8;background:radial-gradient(90% 50% at 50% 0,color-mix(in srgb,var(--u) 45%,#1a120d),#120d0a 80%);box-shadow:inset 0 0 0 .32em var(--rc),inset 0 0 0 .4em #000}
-.cv-b header{display:flex;align-items:center;gap:.8em}.cv-b .cd-seal{flex:none;width:3.6em;height:3.6em;color:var(--rc)}
-.cv-b header b{display:block;font:800 1.65em/1 var(--font-display);text-transform:uppercase}.cv-b header small{display:block;margin-top:.25em;font:600 .86em/1.2 var(--font-ui);color:#d3c1ab}
-.cv-n{display:grid;grid-template-columns:repeat(3,1fr);margin:.9em 0 .5em;text-align:center}.cv-n b{display:block;font:800 2em/1 var(--font-display);color:var(--rc)}.cv-n span{font:600 .78em/1.2 var(--font-ui);color:#d3c1ab}
-.cv-b dl{margin:0;font:600 .88em/1.25 var(--font-ui)}.cv-b dl div{display:grid;grid-template-columns:6.4em 1fr;gap:.5em;padding:.38em 0;border-top:1px solid rgba(247,234,216,.15)}.cv-b dt{color:#d3c1ab}.cv-b dd{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cv-b p{margin:.35em 0 0;padding-top:.6em;border-top:1px solid rgba(247,234,216,.15);font:500 .88em/1.38 var(--font-ui);display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.cv-b footer{margin-top:auto;display:flex;justify-content:space-between;font:700 .8em/1 var(--type);color:#d3c1ab}
+/* il retro: tinta piena e grana da poster, il logo della famiglia al centro (foto dell'utente, 26/12/2026) */
+.cv-b{transform:rotateY(180deg);background:var(--bg)}
+.cv-b .gr{position:absolute;inset:0;background:url(retro/grana-v1.webp) center/cover;mix-blend-mode:overlay;opacity:.85}
+.cv-b .vg{position:absolute;inset:0;background:radial-gradient(75% 60% at 50% 45%,rgba(255,255,255,.17),transparent 60%),radial-gradient(95% 80% at 50% 48%,transparent 55%,rgba(0,0,0,.5))}
+.cv-b .wb{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#000;stroke-opacity:.3;stroke-width:1.1}
+.cv-b .bo{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 calc(var(--cw)*.026) var(--rc),inset 0 0 0 calc(var(--cw)*.031) rgba(0,0,0,.55)}
+.cv-b .li{position:absolute;inset:calc(var(--cw)*.062);border:1.5px solid rgba(255,255,255,.4);border-radius:calc(var(--cw)*.025)}
+.cv-b .em{position:absolute;inset:0;display:grid;place-items:center}.cv-b .em>img{display:block;filter:drop-shadow(0 calc(var(--cw)*.014) calc(var(--cw)*.02) rgba(0,0,0,.45))}
+.cv-b .em .al-tx{font-size:calc(var(--cw)*.13)!important;text-align:center;padding:0 10%}
+.cv-b .sh{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%);pointer-events:none}
 .cv-fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;border-radius:inherit}
 .cv-a{align-self:stretch;display:grid;gap:10px;justify-items:center;padding:0 12px max(14px,env(safe-area-inset-bottom,0px))}
-.cv-a p{margin:0;min-height:20px;font:500 14px/20px var(--font-ui);color:#d3c1ab}.cv-a>div{display:flex;gap:8px;align-items:center;justify-content:center}
+.cv-a p{margin:0;min-height:40px;max-width:36ch;text-align:center;white-space:pre-line;font:500 14px/20px var(--font-ui);color:#d3c1ab}.cv-a>div{display:flex;gap:8px;align-items:center;justify-content:center}
 @media (prefers-reduced-motion:reduce){.ca .fo,.ca.new{animation:none}}
 </style>`);
 
@@ -199,6 +202,18 @@ const alW = (() => { const x = document.createElement('canvas').getContext('2d')
 function alPrint(ci, full){
   const c = CARDS.cards[ci], n = AL.pos.get(ci)[1], nm = full ? c.n : alShort(c.n), one = Math.min(3.7, 20.4 / alW(nm)), wd = Math.max(...nm.split(/\s+/).map(alW)), two = Math.min(c.a ? 2.35 : 2.9, 20.4 / wd, 38 / alW(nm)), l2 = one < 2.3 && two > one && / /.test(nm), ns = l2 ? two : one;
   return `<span class="cf">${alInk(alTier(ci))}${alPh(ci) ? '' : `<span class="vu${n > 99 ? ' l' : ''}">${n}</span>`}<span class="ug"><b>${esc(alCd(AL.U[AL.pos.get(ci)[0]].uc))}</b></span>${alPh(ci) ? `<span class="nu">${n}</span>` : ''}<span class="pl"><b style="--ns:${ns.toFixed(2)}em${l2 ? '' : ';white-space:nowrap'}">${esc(nm)}</b>${c.a ? `<i>${esc(c.a)}</i>` : ''}</span></span>`;
+}
+/* ---- il retro: di chi è la famiglia (regole in data/retri.json, scritte in tools/retri.py) ---- */
+function alFam(ci){
+  const R = AL.re, c = CARDS.cards[ci]; if (!R) return null; if (!R.rx){ R.rx = {}; for (const k of ['nome', 'aff', 'tit']) R.rx[k] = R[k].map(([f, r]) => [f, new RegExp(r)]); }
+  const N = s => norm(s || '').trim().replace(/^mecha-/, ''), hit = (L, s) => { const x = s && L.find(([, r]) => r.test(s)); return x ? x[0] || '' : null; }, me = N(c.n), own = hit(R.rx.nome.filter(([f]) => f === 'miles' || f === 'gwen'), me); if (own) return own;
+  for (const s of [...(c.a || '').split('/'), c.n]){ const f = hit(R.rx.nome, N(s)); if (f != null) return f; } const w = AL.wh.get(ci), S = w && AL.B[w[0]].S.find(S => S.L.includes(ci));
+  const af = hit(R.rx.aff, N(c.f)); return af != null ? af : (S ? hit(R.rx.tit, N(CARDS.prods[S.pi][1])) : null);
+}
+const AL_WEB = (() => { let s = ''; for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8; s += `M125 175L${(125 + 230 * Math.cos(a)).toFixed(1)} ${(175 + 230 * Math.sin(a)).toFixed(1)}`; } for (let r = 34; r < 230; r += 24) for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, b = a + Math.PI / 8, m = a + Math.PI / 16, q = r * 0.86; s += `M${(125 + r * Math.cos(a)).toFixed(1)} ${(175 + r * Math.sin(a)).toFixed(1)}Q${(125 + q * Math.cos(m)).toFixed(1)} ${(175 + q * Math.sin(m)).toFixed(1)} ${(125 + r * Math.cos(b)).toFixed(1)} ${(175 + r * Math.sin(b)).toFixed(1)}`; } return s; })();
+function alBack(ci){
+  const f = alFam(ci), F = f && AL.re.f[f], w = AL.wh.get(ci), S = w && AL.B[w[0]].S.find(S => S.L.includes(ci)), wd = F ? Math.min(70, 84 * F[1]) : 0, u = F ? `retro/${f}-v${AL.re.v}.webp` : '';
+  return `<div style="position:absolute;inset:0;--bg:${F ? '#' + F[0] : `color-mix(in srgb,${alCol(CARDS.cards[ci])} 40%,#101116)`};background:var(--bg)">${/^(spider|ragno|miles|gwen|venom|carnage)$/.test(f || '') ? `<svg class="wb" viewBox="0 0 250 350" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="${AL_WEB}"/></svg>` : ''}<div class="gr"></div><div class="vg"></div><div class="li"></div><div class="em">${F ? `<img src="${u}" alt="" draggable="false" style="width:${wd.toFixed(1)}%">` : S ? alLogo(S.pi, 'calc(var(--cw)*.72)', 'calc(var(--cw)*.6)') : ''}</div></div><div class="bo"></div><div class="sh"></div>`;
 }
 function alSt(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), n = AL.pos.get(ci)[1], t = alTier(ci), was = AL.ph.get(ci), nw = AL.ph.has(ci) && ph && was !== ph; AL.ph.set(ci, ph);
@@ -306,12 +321,12 @@ function alFit(ci){
   alSize(); let to = AL.at; if (id){ const w = AL.wh.get(CARDS.cards.findIndex(c => c.id === id)); if (w && AL.B[w[0]] === AL.b) to = w[1]; } alShow(to);
 }
 async function alOpen(){
-  if (!CARDS) await loadCards(); if (!CARDS || !doc){ toast('L\'archivio non è ancora pronto: riprova tra un attimo'); return; } if (!AL.lg) AL.lg = await fetchJson('data/loghi.json').catch(() => null);
+  if (!CARDS) await loadCards(); if (!CARDS || !doc){ toast('L\'archivio non è ancora pronto: riprova tra un attimo'); return; } if (!AL.lg || !AL.re) [AL.lg, AL.re] = await Promise.all(['data/loghi.json', 'data/retri.json'].map(f => fetchJson(f).catch(() => null)));
   if (!AL.el) alDom(); AL.ph.clear(); AL.el.hidden = false; AL.on = true; AL.q = ''; AL.top = 0; BB('album'); if (AL.dirty) alBuild(); alShelf(); AL.el.focus({ preventScroll: true });
 }
 function alClose(){ if (!AL.on) return; cvClose(true); clearTimeout(alBook.t); alStop(); AL.on = false; AL.el.hidden = true; AL.b = null; alLeaves(); $('.al-li', AL.el).replaceChildren(); schedule(); }
 
-/* ---- la carta in mano: il davanti è dipinto da uno shader che sa quanto è inclinata, il dietro è il riassunto del fascicolo ---- */
+/* ---- la carta in mano: il davanti è dipinto da uno shader che sa quanto è inclinata, il dietro c'è il logo della sua famiglia ---- */
 const CV = { on: false, ci: -1, el: null, gl: null, raf: 0, rx: 0, ry: 0, vx: 0, vy: 0, to: 0, sc: 1, ox: 0, oy: 0, gx: 0, gy: 0, g0: null, gyro: false, t: 0, D: null, tex: null, has: 0, uv: [1, 1, 0, 0], fl: 0, src: null };
 const CV_GYRO = 'stl-carte-inclina-v1';
 const CV_VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
@@ -380,15 +395,14 @@ function cvDom(){
   s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
 }
 let cvSayT = 0;
-function cvSay(t){ const p = $('.cv-a p', CV.el); p.textContent = t; clearTimeout(cvSayT); cvSayT = setTimeout(() => { p.textContent = ''; }, 3800); }
-function cvFit(){ const s = $('.cv-s', CV.el), w = Math.floor(Math.min(s.clientWidth * 0.87, (s.clientHeight - 36) / 1.4, 430)); CV.el.style.setProperty('--cw', w + 'px'); if (CV.cv){ const d = Math.min(devicePixelRatio || 1, COARSE ? 2.2 : 2); CV.cv.width = Math.round(w * d); CV.cv.height = Math.round(w * 1.4 * d); } if (AL.pos.has(CV.ci)) cvClamp(); }
-function cvClamp(){ const b = $('.cv-b', CV.el), p = b && $('p', b); if (!p) return; const f = $('footer', b), lh = parseFloat(getComputedStyle(p).lineHeight), n = Math.floor((f.offsetTop - p.offsetTop - 14) / lh); p.style.webkitLineClamp = Math.max(1, n); p.hidden = n < 1; }
+function cvSay(t){ const p = $('.cv-a p', CV.el); p.textContent = t; clearTimeout(cvSayT); cvSayT = setTimeout(() => { p.textContent = CV.info; }, 3800); }
+function cvFit(){ const s = $('.cv-s', CV.el), w = Math.floor(Math.min(s.clientWidth * 0.87, (s.clientHeight - 36) / 1.4, 430)); CV.el.style.setProperty('--cw', w + 'px'); if (CV.cv){ const d = Math.min(devicePixelRatio || 1, COARSE ? 2.2 : 2); CV.cv.width = Math.round(w * d); CV.cv.height = Math.round(w * 1.4 * d); } }
 function cvSet(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), t = alTier(ci), [ui, n] = AL.pos.get(ci), U = AL.U[ui], h = alHead(U), bl = AL.B[AL.wh.get(ci)[0]].L, el = CV.el; CV.ci = ci; CV.tier = t; const hx = alCol(c); CV.rgb = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255);
   el.className = 't' + t; el.style.setProperty('--u', hx); $('.cv-ra', el).innerHTML = `${alGem(t)}${AL_RA[t]}`;
-  const ap = c.ap || [], today = todayIso(), deb = ap.reduce((a, x) => !a || CARDS.prods[x[0]][2] < CARDS.prods[a[0]][2] ? x : a, null), P = deb && CARDS.prods[deb[0]], yr = (/\b(19|20)\d\d\b/.exec(c.fu || '') || [])[0], F = [['Debutto', P ? P[1] + ', ' + P[2].slice(0, 4) : ''], ['Interprete', c.i], ['Stato', c.s], ['Specie', c.sp], ['Affiliazioni', c.f && c.f !== '—' ? c.f : '']].filter(x => x[1]);
+  const ap = c.ap || [], deb = ap.reduce((a, x) => !a || CARDS.prods[x[0]][2] < CARDS.prods[a[0]][2] ? x : a, null), P = deb && CARDS.prods[deb[0]];
   const f = $('.cv-f', el); f.innerHTML = `${ph ? `<img src="${esc(srcFor(ph))}" alt="" draggable="false" style="${cropCss(ph)}">` : ''}${alPrint(ci, true)}<div class="cv-fl"></div>`;
-  $('.cv-b', el).innerHTML = `<header>${SEAL}<div><b>${esc(c.n)}</b><small>${esc(h)}${U.nm !== h ? ', ' + esc(U.nm) : ''}</small></div></header><div class="cv-n"><div><b>${ap.length}</b><span>${ap.length === 1 ? 'titolo' : 'titoli'}</span></div><div><b>${(c.ov || []).length + 1}</b><span>${(c.ov || []).length ? 'versioni' : 'versione'}</span></div><div><b>${yr || (P ? P[2].slice(0, 4) : '—')}</b><span>${yr ? 'nei fumetti' : 'debutto'}</span></div></div><dl>${F.slice(0, 4).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${c.b ? `<p>${esc(c.b)}</p>` : ''}<footer><span>${n} / ${U.L.length}</span><span>${AL_RA[t]}</span></footer>`;
+  $('.cv-b', el).innerHTML = alBack(ci); CV.info = [P ? `${P[1]}, ${P[2].slice(0, 4)}` : ''][0] + (c.i ? '\n' + (c.i.length > 44 ? c.i.slice(0, 42).replace(/[\s,;(]+\S*$/, '') + '…' : c.i) : ''); clearTimeout(cvSayT); $('.cv-a p', el).textContent = CV.info;
   $('[data-cv=pv]', el).disabled = bl[0] === ci; $('[data-cv=nx]', el).disabled = bl[bl.length - 1] === ci; const pb = $('[data-cv=ph]', el), fb = $('[data-cv=fa]', el); pb.hidden = !!ph || readOnly; pb.style.display = pb.hidden ? 'none' : ''; pb.className = 'al-b p'; fb.className = 'al-b' + (pb.hidden ? ' p' : '');
   // la foto diventa materia per lo shader; finché non arriva (o senza WebGL) resta l'immagine normale
   CV.has = 0; const g = cvGl(), im = $('img', f); if (g){ f.insertBefore(CV.cv, f.children[ph ? 1 : 0]); CV.cv.style.visibility = ph ? 'hidden' : ''; }
@@ -404,6 +418,7 @@ function cvDraw(){
   const S = CV, bob = cvCalm() || S.D ? 0 : 1, gx = S.gx + bob * Math.sin(S.t * 0.9) * (S.gyro ? 1 : 5), gy = S.gy + bob * Math.sin(S.t * 0.7 + 1) * (S.gyro ? 0.7 : 3), ry = S.ry + gx, rx = S.rx + gy;
   $('.cv-c', S.el).style.transform = `translate3d(${S.ox.toFixed(1)}px,${S.oy.toFixed(1)}px,0) scale(${S.sc.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
   let a = ((ry % 360) + 540) % 360 - 180; if (Math.abs(a) > 100) a = 0; const lx = clamp(a / 32, -1.6, 1.6), ly = clamp(-rx / 28, -1.6, 1.6), nm = $('.cv-f .pl', S.el); if (nm) nm.style.transform = `translate3d(${(lx * 4).toFixed(1)}px,${(ly * 3).toFixed(1)}px,0)`;
+  { const sh = $('.cv-b .sh', S.el), b = ((ry + 90) % 180 + 180) % 180 - 90; if (sh) sh.style.transform = `translate3d(${(b * 1.5).toFixed(1)}%,${(rx * 1.2).toFixed(1)}%,0)`; }
   $('.cv-fl', S.el).style.opacity = (Math.max(0, S.fl - 0.55) * 1.6).toFixed(3); const g = S.gl; if (!g || !S.cv.isConnected || g.isContextLost()) return; const u = S.u;
   g.viewport(0, 0, S.cv.width, S.cv.height); g.uniform4fv(u.K, S.uv); g.uniform2f(u.L, lx, ly); g.uniform2f(u.R, S.cv.width, S.cv.height); g.uniform1f(u.T, S.t); g.uniform1f(u.H, S.has); g.uniform1f(u.Q, S.tier); g.uniform1f(u.F, S.fl > 0 ? 1 - S.fl : 0); g.uniform3fv(u.C, S.rgb); g.drawArrays(g.TRIANGLES, 0, 3);
 }
@@ -415,7 +430,7 @@ function cvTick(n){
 function cvOpen(ci, from){
   if (!CV.el) cvDom(); const S = CV; $('#al').append(S.el); S.on = true; cvSet(ci); S.rx = S.vx = S.vy = S.fl = 0; S.t = 0; S.to = 0; S.ry = cvCalm() ? 0 : -150; S.sc = 1; S.ox = S.oy = 0;
   if (from && !cvCalm()){ const a = from.getBoundingClientRect(), b = $('.cv-s', S.el).getBoundingClientRect(); S.sc = a.width / $('.cv-c', S.el).offsetWidth; S.ox = a.left + a.width / 2 - b.left - b.width / 2; S.oy = a.top + a.height / 2 - b.top - b.height / 2; S.ry = 0; S.vy = 420; }
-  S.last = performance.now(); cancelAnimationFrame(S.raf); cvDraw(); S.raf = requestAnimationFrame(cvTick); S.el.focus({ preventScroll: true }); BB('carta'); $('.cv-a p', S.el).textContent = 'Trascinala per inclinarla, toccala per girarla'; clearTimeout(cvSayT);
+  S.last = performance.now(); cancelAnimationFrame(S.raf); cvDraw(); S.raf = requestAnimationFrame(cvTick); S.el.focus({ preventScroll: true }); BB('carta'); if (!store.get('stl-carte-gira-v1')){ store.set('stl-carte-gira-v1', '1'); cvSay('Trascinala per inclinarla, toccala per girarla'); }
   const O = window.DeviceOrientationEvent; let g = $('[data-cv=gy]', S.el); if (g) g.remove(); if (O && COARSE && !S.gyro){ if (!O.requestPermission || store.get(CV_GYRO)) cvAsk(); else { $('.cv-ra', S.el).insertAdjacentHTML('afterend', '<button class="al-b" data-cv="gy" aria-label="Muovi la carta inclinando il telefono" style="margin-left:auto;margin-right:8px">Inclina</button>'); } } else if (S.gyro) cvListen(true);
 }
 async function cvAsk(b){ const O = window.DeviceOrientationEvent; try { if (!O.requestPermission || await O.requestPermission() === 'granted'){ store.set(CV_GYRO, '1'); if (b) b.remove(); if (CV.on) cvListen(true); } else if (b) cvSay('Senza il permesso puoi trascinarla col dito'); } catch { if (b) cvSay('Qui l\'inclinazione non c\'è: trascinala col dito'); } }

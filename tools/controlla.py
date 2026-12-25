@@ -56,6 +56,10 @@ if C and K:
         for v in t[2]:
             if v[0] not in K['luoghi']: no('Catalogo · ' + t[0], f'il luogo «{v[0]}» non esiste')
 T = leggi('data/testimoni.json')
+R = leggi('data/retri.json')
+if R: # i retro delle carte
+    for k in list(R['f']) + ['grana']:
+        if not os.path.exists(f"retro/{k}-v{R['v']}.webp"): no('retro', f'manca {k}')
 if C and T: # i rapporti con un testimone (Q04)
     for k, v in T['t'].items():
         for x in (k, v[0]):
@@ -69,7 +73,7 @@ else:
         if f.endswith('.js') and not f.endswith(f'-{v1[1]}.js'): no('app/' + f, f'non è della versione {v1[1]}')
     for n in set(re.findall(r"needApp\('(\w+)'\)", idx)):
         if not os.path.exists(f'app/{n}-{v1[1]}.js'): no('app', f'manca {n}-{v1[1]}.js')
-for m in re.findall(r"'((?:app|data|icons|vendor|sky)/[^'$]+)'", sw):
+for m in re.findall(r"'((?:app|data|icons|vendor|sky|retro)/[^'$]+)'", sw):
     if not os.path.exists(m): no('sw.js', f'mette da parte un file che non c\'è: {m}')
 blocchi = [('index.html', b) for b in re.findall(r'<script>(.*?)</script>', idx, re.S)] + [('app/' + f, open('app/' + f, encoding='utf8').read()) for f in sorted(os.listdir('app')) if f.endswith('.js')] + [('sw.js', sw)]
 for n, b in blocchi:
