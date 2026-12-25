@@ -40,10 +40,5 @@ def pack(A):
 json.dump({'w': W, 'h': H, 's': pack(S), 'g': pack(G)}, open(f'sky/firmamento-v{V}.json', 'w'), separators=(',', ':'))
 def save(n, rgb, a, q): # luce su nero -> colore con trasparenza
     al = np.clip(rgb.max(2), 1e-4, 1); out = np.dstack([np.clip(rgb / al[..., None], 0, 1), np.clip(al * a, 0, 1)]); cv2.imwrite(f'sky/obj/firmamento-{n}-v{V}.webp', (out * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q])
-neb = np.clip(cv2.GaussianBlur(base, (0, 0), 2) * 1.15, 0, 1); q = neb[..., 0] # azzurra ovunque: sfumando il bianco diventerebbe grigio
-neb[..., 1] = np.minimum(neb[..., 1], q * .6); neb[..., 2] = np.minimum(neb[..., 2], q * .44)
-cl = sum(N.gaussian_filter(rng.standard_normal((H, W)), sg) * sg * g for sg, g in ((34, 1), (16, .6), (7, .3))); cl = (cl - cl.min()) / np.ptp(cl) # bordi di nuvola, non una sagoma
-R = np.hypot((xx / W - .5) / .5, (yy / H - .73) / np.where(yy / H > .73, .27, .85)); Mn = M * np.clip((1.12 - R - (cl - .5) * .9) / .62, 0, 1) ** 1.4 * (0.6 + 0.6 * cl)
-save('nebula', cv2.GaussianBlur(neb, (0, 0), 1), np.clip(Mn, 0, 1), 86)
 d = np.dstack([cv2.resize(fine[..., k] * M, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC) for k in range(3)]); d = np.clip((cv2.GaussianBlur(d, (0, 0), 1.0) - 0.03) * 1.08, 0, 1); d = np.round(d * 48) / 48; save('polvere', d, 1, 80)
 print(len(S), 'stelle', len(G), 'granelli', W, H)
