@@ -320,14 +320,14 @@ async function alBack(ci, cv){ // prima la tinta, subito; poi, quando le immagin
   else if (S){ const t = CARDS.prods[S.pi][1].toUpperCase(), k = Math.min(W * 0.16, W * 0.78 / Math.max(0.1, alW(t))); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${k}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif'}`; x.fillText(t, W / 2, H / 2); }
   edge();
 }
-/* ---- l'inquadratura (26/12/2026): il volto al centro, poco sopra la metà, né troppo piccolo né tagliato ----
+/* ---- l'inquadratura (26/12/2026): la figura più intera possibile, ben centrata; mai ingrandita sul volto (l'utente l'ha provato e scartato) ----
    data/volti.json dice dov'è il volto in ogni foto: file = [centro x, centro y, altezza, larghezza/altezza della foto] (frazioni), controllato a occhio su tutte le 230 foto del 26/12/2026.
    Una foto nuova la guarda il telefono (alLook) con lo stesso riconoscitore (data/viso.json, OpenCV LBP) e se lo ricorda in stl-volti-v1. L'inquadratura fatta a mano nel fascicolo (doc.photoCrop) vince sempre. */
 const ALVO = 'stl-volti-v1';
 function alCrop(f){ // [x%, y%, ingrandimento], come photoCrop
   const m = doc.photoCrop && doc.photoCrop[f]; if (m) return m; const v = (AL.vo && AL.vo[f]) || (AL.vm || (AL.vm = (() => { try { return JSON.parse(store.get(ALVO)) || {}; } catch { return {}; } })()))[f]; if (!v){ alLook(f); return [50, 20, 1]; } if (!v[2]) return [50, 20, 1];
-  const [cx, cy, s, r] = v, k = r * 1.4, vw = Math.min(1, 1 / k), vh = Math.min(1, k), fh = s / vh; let z = Math.max(1, 0.2 / fh); z = Math.max(z, Math.min(vw / 2 / Math.max(Math.min(cx, 1 - cx), 0.05), Math.max(1, 0.29 / fh))); z = Math.min(z, 1.7);
-  const w = vw / z, h = vh / z, x = clamp(cx - w / 2, 0, 1 - w), y = clamp(cy - h * 0.36, 0, 1 - h); return [w < 0.999 ? +(x / (1 - w) * 100).toFixed(1) : 50, h < 0.999 ? +(y / (1 - h) * 100).toFixed(1) : 50, +z.toFixed(3)];
+  // figura intera: mai ingrandita. Di lato si centra sul personaggio; in verticale resta al centro, ma senza mai tagliare la testa; un primo piano (volto grande) si centra sul volto
+  const [cx, cy, s, r] = v, k = r * 1.4, w = Math.min(1, 1 / k), h = Math.min(1, k), q = 0.8 + 0.2 * clamp((s / h - 0.24) * 10, 0, 1), x = clamp(cx * q + 0.5 * (1 - q) - w / 2, 0, 1 - w), y = clamp(cy - 0.95 * s - 0.05 * h, 0, (1 - h) / 2); return [w < 0.999 ? +(x / (1 - w) * 100).toFixed(1) : 50, h < 0.999 ? +(y / (1 - h) * 100).toFixed(1) : 50, 1];
 }
 const alCss = f => { const c = alCrop(f); return `object-position:${c[0]}% ${c[1]}%;transform:scale(${c[2]});transform-origin:${c[0]}% ${c[1]}%`; };
 // il riconoscitore: finestre di 24 x 24 sulla foto rimpicciolita, una cascata di confronti tra riquadri
@@ -598,7 +598,7 @@ float gl(vec2 p,float n,float s){vec2 g=floor(p*n),f=fract(p*n)-.5,o=h2(g)-.5;fl
 float br(vec2 p){float s=0.;for(int i=0;i<7;i++){float k=float(i)-3.,x=max(0.,p.x+.42+.07*abs(k)),y=k*.17*smoothstep(0.,.75,x)+.018*sin(p.x*9.+k*2.1);s+=smoothstep(.008,.0015,abs(p.y-.02-y));}return min(s,1.);}
 void main(){
   vec2 u=v,p=(v-.5)*vec2(1.,1.4);float d=box(p,vec2(.5,.7),.055),W=.026;
-  vec2 au=(u-.5)*.955+.5-L*.017;vec3 a;float lm;vec2 n=vec2(0.);
+  vec2 au=(u-.5)*vec2(1.055,1.039)+.5-L*.007; /* la foto sta tutta dentro il bordo di metallo, come nella tasca */vec3 a;float lm;vec2 n=vec2(0.);
   if(H>.5){a=ph(au);lm=lu(a);float e=.006;n=vec2(lu(ph(au+vec2(e,0.)))-lu(ph(au-vec2(e,0.))),lu(ph(au+vec2(0.,e)))-lu(ph(au-vec2(0.,e))));}
   else{float y=length((u-vec2(.5,.44))*vec2(1.,1.1));a=mix(C*.42,vec3(.035,.026,.022),smoothstep(.0,.62,y));a+=C*br(p*1.02+vec2(0.,.08))*.3;lm=.32;}
   vec2 ls=vec2(.5,.42)+L*vec2(-.9,-.8);float sun=exp(-dot((u-ls)*vec2(1.,1.4),(u-ls)*vec2(1.,1.4))*5.5);
