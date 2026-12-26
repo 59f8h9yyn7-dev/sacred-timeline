@@ -108,8 +108,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ca.se .pl b{--ns:2em;line-height:1.05;max-height:2.1em;overflow:hidden}.ca.se .pl i{color:#fff}
 .ca.new{animation:alstick .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes alstick{from{transform:scale(1.35) rotate(-7deg);opacity:0}}
 .ca.hit{outline:3px solid #fff;outline-offset:2px}
-/* dati sul davanti, tipologie, mondi, sagome (26/12/2026) */
-.cf .da{position:absolute;left:2.4em;right:2.2em;display:grid;gap:.12em;text-align:left;border-top:.08em solid rgba(255,255,255,.2);padding-top:.35em}.cf .da>span{display:flex;gap:.6em;font:600 1em/1.32 var(--font-ui);color:#f3f1ec}.cf .da em{flex:none;width:5.3em;font-style:normal;color:var(--rc)}.cf .da span span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* tipologie, mondi, sagome (26/12/2026) */
 .cf .wd{position:absolute;inset:.6em;border-radius:.9em;display:none}.cf.w-anim .wd{display:block;background:radial-gradient(circle,rgba(0,0,0,.9) 34%,transparent 38%) 0 0/.95em .95em,radial-gradient(circle,var(--u) 26%,transparent 30%) .48em .48em/.95em .95em;-webkit-mask:radial-gradient(74% 56% at 50% 38%,transparent 62%,#000);mask:radial-gradient(74% 56% at 50% 38%,transparent 62%,#000);box-shadow:inset 0 0 0 .32em #08090b}
 .cf.w-gioco .wd{display:block;background:repeating-linear-gradient(0deg,rgba(0,0,0,.42) 0 .14em,transparent .14em .55em),repeating-linear-gradient(90deg,rgba(0,0,0,.3) 0 .1em,transparent .1em .55em);-webkit-mask:radial-gradient(74% 56% at 50% 38%,transparent 50%,#000);mask:radial-gradient(74% 56% at 50% 38%,transparent 50%,#000)}
 .al-bk .cf.w-anim .wd{background-size:1.5em 1.5em;background-position:0 0,.75em .75em}
@@ -255,7 +254,7 @@ function alKd(ci){ // chi dice poco di sé prende il mestiere delle sue altre ve
 }
 const alWd = ci => AL.wd.get(ci) || 'cine';
 const KD_GL = { eroe: 'M0-8L2.3-2.6 8-2.5 3.6 1.2 5.1 7 0 3.7-5.1 7-3.6 1.2-8-2.5-2.3-2.6Z', nemico: 'M-7-8L-2.6-3.2H2.6L7-8 6.4 1 0 8-6.4 1ZM-4-.6L-1.2 1.4-3.6 2.4ZM4-.6L1.2 1.4 3.6 2.4Z', squadra: 'M0-8L7-5V1C7 5 3 7.4 0 8.4-3 7.4-7 5-7 1V-5ZM-4.4-1.4V1.2L0 4.6 4.4 1.2V-1.4L0 2Z', civile: 'M0-7.6A3.7 3.7 0 1 1 0-.2 3.7 3.7 0 1 1 0-7.6ZM-6.6 7.4C-6.6 2.8-3.6 1.2 0 1.2S6.600 2.800 6.600 7.400Z', cosmo: 'M0-4.600A4.600 4.600 0 1 1 0 4.600 4.600 4.600 0 1 1 0-4.600ZM-9.500 3.200C-6-.5 4-5.600 9.500-4.400 6.500-.6-3.500 4.800-9.500 3.200ZM-7 2.400C-2.500 2.700 4.500-.8 7-3.400 2.500-3.400-4-.6-7 2.400Z' };
-function alInk(t, kd, wd, Y = 250){ // cornice, targa (comincia a Y), gemme; più la carta è rara più è lavorata
+function alInk(t, kd, wd){ const Y = 250; // cornice, targa (comincia a Y), gemme; più la carta è rara più è lavorata
   const w = t * 13, x0 = 125 - w / 2, l = x0 - 20, r = 250 - l; let g = '', ed, pl, ex = '', fx = ''; for (let i = 0; i < t; i++) g += `M${x0 + 6.5 + i * 13} ${Y - 7}l6 7-6 7-6-7z`; const m = (f, k) => f(1, 0) + f(-1, 250), sx = (s, o) => x => (o + s * x).toFixed(1);
   if (kd === 'nemico'){ // punte e artigli
     ed = 'M14 46L20 14H104L125 24L146 14H230L236 46V120L230 134L236 148V300L222 336H146L125 327L104 336H28L14 300V148L20 134L14 120Z'; pl = `M14 ${Y + 20}L44 ${Y + 4}L52 ${Y + 13}L${l - 2} ${Y - 5}L${l + 14} ${Y + 7}H${r - 14}L${r + 2} ${Y - 5}L198 ${Y + 13}L206 ${Y + 4}L236 ${Y + 20}`;
@@ -271,13 +270,13 @@ function alInk(t, kd, wd, Y = 250){ // cornice, targa (comincia a Y), gemme; pi�
     if (t > 2) ex += m((s, o) => { const X = sx(s, o); return `M${X(20)} 74Q${X(20)} 20 ${X(74)} 20`; }); if (t > 3) ex += `M14 ${Y - 30}Q60 ${Y - 6} 125 ${Y - 6}T236 ${Y - 30}`; if (t > 4) ex += `M14 110Q34 175 14 240M236 110Q216 175 236 240`;
   } else {
     ed = 'M14 25L25 14H225L236 25V325L225 336H25L14 325Z'; pl = `M14 ${Y + 12}H${l}L${l + 12} ${Y}H${r - 12}L${r} ${Y + 12}H236`;
-    if (t > 2 && Y === 250) ex += 'M20 292V320L30 330H60M190 330H220L230 320V292'; if (t > 3) ex += `M14 ${Y - 7}H${l - 16}L${l - 4} ${Y - 17}M236 ${Y - 7}H${r + 16}L${r + 4} ${Y - 17}M14 ${Y - 14}H${l - 34}M236 ${Y - 14}H${r + 34}`; if (t > 4) ex += `M14 ${Y - 21}C34 ${Y - 21} 38 ${Y - 36} 56 ${Y - 38}M236 ${Y - 21}C216 ${Y - 21} 212 ${Y - 36} 194 ${Y - 38}`;
+    if (t > 2) ex += 'M20 292V320L30 330H60M190 330H220L230 320V292'; if (t > 3) ex += `M14 ${Y - 7}H${l - 16}L${l - 4} ${Y - 17}M236 ${Y - 7}H${r + 16}L${r + 4} ${Y - 17}M14 ${Y - 14}H${l - 34}M236 ${Y - 14}H${r + 34}`; if (t > 4) ex += `M14 ${Y - 21}C34 ${Y - 21} 38 ${Y - 36} 56 ${Y - 38}M236 ${Y - 21}C216 ${Y - 21} 212 ${Y - 36} 194 ${Y - 38}`;
   }
   const bt = { nemico: 'V300L222 336H146L125 327L104 336H28L14 300Z', squadra: 'V336H158L152 330H98L92 336H14Z', civile: 'V320Q236 336 220 336H30Q14 336 14 320Z', cosmo: 'V290Q236 336 190 336H60Q14 336 14 290Z' }[kd] || 'V325L225 336H25L14 325Z';
   // il mondo da cui viene: vetro spezzato, pixel (i puntini del fumetto sono nel CSS)
   if (wd === 'wi') fx = `<path d="M250 78L206 92 184 66 158 74M206 92L198 128 212 150 250 158M198 128L168 118M212 150L200 176 214 ${Y - 40}M184 66L176 30 190 0M0 196L38 184 58 204 46 ${Y - 14}M38 184L30 150 0 138M58 204L82 198" stroke="#fff" stroke-opacity=".75" stroke-width="1.1"/><path d="M206 92L184 66 176 30 190 0H250V78ZM38 184L30 150 0 138V196Z" fill="#fff" fill-opacity=".1"/><path d="M206 92L198 128 212 150 250 158V78Z" fill="var(--u)" fill-opacity=".16"/>`;
   else if (wd === 'gioco'){ let q = ''; for (const [x, y] of [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2], [3, 1], [1, 3], [0, 4], [5, 0]]) q += `M${236 - 9 * (x + 1)} ${Y - 40 - 9 * y}h9v9h-9zM${14 + 9 * x} ${Y - 40 - 9 * y}h9v9h-9z`; fx = `<path d="${q}" fill="var(--u)" fill-opacity=".72"/>`; }
-  return `<svg viewBox="0 0 250 350" preserveAspectRatio="none" fill="none" aria-hidden="true">${fx}<path d="${pl}${bt}" fill="rgba(9,10,13,${Y < 250 ? .84 : .78})"/><g style="stroke:var(--g)"><path d="${ed}" stroke-width="${kd === 'civile' ? 1 : 1.4}"/><path d="${pl}" stroke-width="2.4"/>${ex ? `<path d="${ex}" stroke-width="1.6"/>` : ''}</g><path d="${g}" style="fill:var(--rc)" stroke="#0b0c0f" stroke-width="1"/><g transform="translate(221 57)"><circle r="13" fill="rgba(9,10,13,.72)" style="stroke:var(--g)" stroke-width="1.2"/><path d="${KD_GL[kd]}" fill-rule="evenodd" style="fill:var(--rc)"/></g></svg>`;
+  return `<svg viewBox="0 0 250 350" preserveAspectRatio="none" fill="none" aria-hidden="true">${fx}<path d="${pl}${bt}" fill="rgba(9,10,13,.78)"/><g style="stroke:var(--g)"><path d="${ed}" stroke-width="${kd === 'civile' ? 1 : 1.4}"/><path d="${pl}" stroke-width="2.4"/>${ex ? `<path d="${ex}" stroke-width="1.6"/>` : ''}</g><path d="${g}" style="fill:var(--rc)" stroke="#0b0c0f" stroke-width="1"/><g transform="translate(221 57)"><circle r="13" fill="rgba(9,10,13,.72)" style="stroke:var(--g)" stroke-width="1.2"/><path d="${KD_GL[kd]}" fill-rule="evenodd" style="fill:var(--rc)"/></g></svg>`;
 }
 /* chi non ha ancora la foto: una sagoma in controluce davanti allo stemma della sua famiglia */
 const KD_SI = {
@@ -292,15 +291,9 @@ function alSil(ci){
 const alShort = n => n.replace(/\s*["“][^"”]+["”]\s*/, ' ').trim();
 // il corpo del nome si misura col carattere vero: una riga se ci sta grande, altrimenti due
 const alW = (() => { const x = document.createElement('canvas').getContext('2d'), f = getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif', M = new Map(); x.font = `800 100px ${f}`; return s => { let w = M.get(s); if (w == null){ w = x.measureText(s.toUpperCase()).width / 100 * 1.02; if (document.fonts.check(`800 20px ${f}`)) M.set(s, w); } return w; }; })();
-const alDeb = c => (c.ap || []).reduce((a, x) => CARDS.prods[x[0]] && (!a || CARDS.prods[x[0]][2] < CARDS.prods[a[0]][2]) ? x : a, null);
-function alDati(c){ // le righe sul davanti, solo quando la carta è in mano
-  const d = alDeb(c), P = d && CARDS.prods[d[0]], R = [], up = s => s[0].toUpperCase() + s.slice(1); if (P) R.push(['Debutto', `${P[1]}, ${P[2].slice(0, 4)}`]);
-  const i = (c.i || '').split(/;\s*/).filter(x => x && !/^nessuna battuta/i.test(x)); if (i.length) R.push(['Interprete', i[0] + (i.length > 1 ? ' e altri' : '')]); if (c.p && c.p !== '—') R.push(['Poteri', up(c.p)]); return R;
-}
 function alPrint(ci, full){
-  const c = CARDS.cards[ci], n = AL.pos.get(ci)[1], nm = full ? c.n : alShort(c.n), D = full ? alDati(c) : [], li = D.reduce((a, r) => a + (r[1].length > 33 ? 2 : 1), 0), one = Math.min(full ? 3.2 : 3.7, 20.4 / alW(nm)), wd = Math.max(...nm.split(/\s+/).map(alW)), two = Math.min(full ? 2.1 : c.a ? 2.35 : 2.9, 20.4 / wd, 38 / alW(nm)), l2 = one < (full ? 1.9 : 2.3) && two > one && / /.test(nm), ns = l2 ? two : one;
-  const kd = alKd(ci), w = alWd(ci), ph = alPh(ci), h = full ? (l2 ? 42 : 34) + (c.a ? 19 : 0) : 0, Y = full ? Math.round(329 - li * 14.2 - 8 - h - 16) : 250, ps = full ? ` style="top:${(Y + 15) / 10}em;height:${h / 10}em"` : '';
-  return `${ph ? '' : alSil(ci)}<span class="cf w-${w}"><span class="wd"></span>${alInk(alTier(ci), kd, w, Y)}<span class="ug"><b>${esc(alCd(AL.U[AL.pos.get(ci)[0]].uc))}</b></span><span class="nu">${n}</span><span class="pl"${ps}><b style="--ns:${ns.toFixed(2)}em${l2 ? '' : ';white-space:nowrap'}">${esc(nm)}</b>${c.a ? `<i>${esc(c.a)}</i>` : ''}</span>${D.length ? `<span class="da" style="top:${(Y + 15 + h + 7) / 10}em">${D.map(r => `<span><em>${r[0]}</em><span>${esc(r[1])}</span></span>`).join('')}</span>` : ''}</span>`;
+  const c = CARDS.cards[ci], n = AL.pos.get(ci)[1], nm = full ? c.n : alShort(c.n), one = Math.min(3.7, 20.4 / alW(nm)), wd = Math.max(...nm.split(/\s+/).map(alW)), two = Math.min(c.a ? 2.35 : 2.9, 20.4 / wd, 38 / alW(nm)), l2 = one < 2.3 && two > one && / /.test(nm), ns = l2 ? two : one;
+  return `${alPh(ci) ? '' : alSil(ci)}<span class="cf w-${alWd(ci)}"><span class="wd"></span>${alInk(alTier(ci), alKd(ci), alWd(ci))}<span class="ug"><b>${esc(alCd(AL.U[AL.pos.get(ci)[0]].uc))}</b></span><span class="nu">${n}</span><span class="pl"><b style="--ns:${ns.toFixed(2)}em${l2 ? '' : ';white-space:nowrap'}">${esc(nm)}</b>${c.a ? `<i>${esc(c.a)}</i>` : ''}</span></span>`;
 }
 /* ---- il retro: di chi è la famiglia (regole in data/retri.json, scritte in tools/retri.py) ---- */
 function alFam(ci){ let f = AL.fm.get(ci); if (f === undefined && AL.re){ f = alFam0(ci); AL.fm.set(ci, f); } return f || null; }
@@ -327,9 +320,38 @@ async function alBack(ci, cv){ // prima la tinta, subito; poi, quando le immagin
   else if (S){ const t = CARDS.prods[S.pi][1].toUpperCase(), k = Math.min(W * 0.16, W * 0.78 / Math.max(0.1, alW(t))); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${k}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif'}`; x.fillText(t, W / 2, H / 2); }
   edge();
 }
+/* ---- l'inquadratura (26/12/2026): il volto al centro, poco sopra la metà, né troppo piccolo né tagliato ----
+   data/volti.json dice dov'è il volto in ogni foto: file = [centro x, centro y, altezza, larghezza/altezza della foto] (frazioni), controllato a occhio su tutte le 230 foto del 26/12/2026.
+   Una foto nuova la guarda il telefono (alLook) con lo stesso riconoscitore (data/viso.json, OpenCV LBP) e se lo ricorda in stl-volti-v1. L'inquadratura fatta a mano nel fascicolo (doc.photoCrop) vince sempre. */
+const ALVO = 'stl-volti-v1';
+function alCrop(f){ // [x%, y%, ingrandimento], come photoCrop
+  const m = doc.photoCrop && doc.photoCrop[f]; if (m) return m; const v = (AL.vo && AL.vo[f]) || (AL.vm || (AL.vm = (() => { try { return JSON.parse(store.get(ALVO)) || {}; } catch { return {}; } })()))[f]; if (!v){ alLook(f); return [50, 20, 1]; } if (!v[2]) return [50, 20, 1];
+  const [cx, cy, s, r] = v, k = r * 1.4, vw = Math.min(1, 1 / k), vh = Math.min(1, k), fh = s / vh; let z = Math.max(1, 0.2 / fh); z = Math.max(z, Math.min(vw / 2 / Math.max(Math.min(cx, 1 - cx), 0.05), Math.max(1, 0.29 / fh))); z = Math.min(z, 1.7);
+  const w = vw / z, h = vh / z, x = clamp(cx - w / 2, 0, 1 - w), y = clamp(cy - h * 0.36, 0, 1 - h); return [w < 0.999 ? +(x / (1 - w) * 100).toFixed(1) : 50, h < 0.999 ? +(y / (1 - h) * 100).toFixed(1) : 50, +z.toFixed(3)];
+}
+const alCss = f => { const c = alCrop(f); return `object-position:${c[0]}% ${c[1]}%;transform:scale(${c[2]});transform-origin:${c[0]}% ${c[1]}%`; };
+// il riconoscitore: finestre di 24 x 24 sulla foto rimpicciolita, una cascata di confronti tra riquadri
+function alSee(px, W, H, M){
+  const R = []; for (let sc = Math.max(1.15, Math.min(W, H) > 200 ? 1.15 : 1); W / sc > 25 && H / sc > 25; sc *= 1.1){
+    const w = Math.floor(W / sc), h = Math.floor(H / sc), I = new Int32Array((w + 1) * (h + 1)), n = w + 1; for (let y = 0; y < h; y++){ let q = 0; const y0 = Math.min(H - 1, Math.floor(y * sc)), y1 = Math.max(y0 + 1, Math.min(H, Math.floor((y + 1) * sc))); for (let x = 0; x < w; x++){ const x0 = Math.min(W - 1, Math.floor(x * sc)), x1 = Math.max(x0 + 1, Math.min(W, Math.floor((x + 1) * sc))); let t = 0; for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) t += px[j * W + i]; q += Math.round(t / ((y1 - y0) * (x1 - x0))); I[(y + 1) * n + x + 1] = I[y * n + x + 1] + q; } }
+    const O = M.r.map(([x, y, a, b]) => { const o = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) o.push((y + j * b) * n + x + i * a); return o; });
+    for (let y = 0; y + 24 <= h; y += 1) for (let x = 0; x + 24 <= w; x += 1){ const b = y * n + x; let ok = true; for (const st of M.s){ let S = 0; for (const k of st[1]){ const o = O[k[0]], g = (i, j) => { const q = j * 4 + i; return I[b + o[q]] - I[b + o[q + 1]] - I[b + o[q + 4]] + I[b + o[q + 5]]; }, c = g(1, 1), v = (g(0, 0) >= c ? 128 : 0) | (g(1, 0) >= c ? 64 : 0) | (g(2, 0) >= c ? 32 : 0) | (g(2, 1) >= c ? 16 : 0) | (g(2, 2) >= c ? 8 : 0) | (g(1, 2) >= c ? 4 : 0) | (g(0, 2) >= c ? 2 : 0) | (g(0, 1) >= c ? 1 : 0); S += k[1][v >> 5] & (1 << (v & 31)) ? k[2] : k[3]; } if (S < st[0]){ ok = false; break; } } if (ok) R.push([(x + 12) * sc, (y + 12) * sc, 24 * sc]); }
+  }
+  const G = []; for (const r of R){ const g = G.find(g => Math.abs(g.x / g.n - r[0]) < g.s / g.n * 0.3 && Math.abs(g.y / g.n - r[1]) < g.s / g.n * 0.3 && r[2] / (g.s / g.n) < 1.6 && r[2] / (g.s / g.n) > 0.62); if (g){ g.x += r[0]; g.y += r[1]; g.s += r[2]; g.n++; } else G.push({ x: r[0], y: r[1], s: r[2], n: 1 }); }
+  let B = null, bs = 0; for (const g of G){ if (g.n < 3) continue; const x = g.x / g.n / W, y = g.y / g.n / H, s = g.s / g.n, k = Math.sqrt(g.n) * Math.pow(s / Math.min(W, H), 0.8) * (y > 0.62 ? 0.25 : 1) * (1 - Math.abs(x - 0.5)); if (k > bs){ bs = k; B = [x, y, s / H]; } } return B;
+}
+const alQ = []; let alQon = false;
+function alLook(f){ if (alQ.includes(f)) return; alQ.push(f); if (!alQon){ alQon = true; setTimeout(alLook1, 80); } }
+async function alLook1(){
+  try { while (alQ.length && AL.on){ const f = alQ[0]; let v = null; try {
+    if (!AL.vi) AL.vi = await fetchJson('data/viso.json'); const u = srcFor(f), im = new Image(); if (/^https?:/.test(u) && !u.startsWith(location.origin)) im.crossOrigin = 'anonymous'; im.src = u; await im.decode(); const nw = im.naturalWidth, nh = im.naturalHeight, k = Math.min(1, 240 / Math.max(nw, nh)), W = Math.round(nw * k), H = Math.round(nh * k), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, p = new Float32Array(W * H); let lo = 255, hi = 0; for (let i = 0; i < p.length; i++){ const q = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114; p[i] = q; if (q < lo) lo = q; if (q > hi) hi = q; } for (let i = 0; i < p.length; i++) p[i] = (p[i] - lo) * 255 / Math.max(1, hi - lo);
+    const b = alSee(p, W, H, AL.vi); v = b ? [...b.map(q => +q.toFixed(3)), +(nw / nh).toFixed(3)] : [0, 0, 0, 1]; } catch (e){ console.warn(f, e); }
+    alQ.shift(); if (v){ AL.vm[f] = v; store.set(ALVO, JSON.stringify(AL.vm)); AL.pre.clear(); AL.pg1 = null; if (v[2]) for (const m of AL.el.querySelectorAll('img[data-f]')) if (m.dataset.f === f) m.style.cssText = alCss(f); if (CV.on && alPh(CV.ci) === f && !CV.D) cvSet(CV.ci); } else { AL.vm[f] = [0, 0, 0, 1]; } await new Promise(r => setTimeout(r, 30)); } } finally { alQon = false; }
+}
 function alSt(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), n = AL.pos.get(ci)[1], t = alTier(ci), was = AL.ph.get(ci), nw = AL.ph.has(ci) && ph && was !== ph; AL.ph.set(ci, ph);
-  return `<button type="button" class="ca t${t} ${ph ? 'ok' : 'no'}${nw ? ' new' : ''}" style="--u:${alCol(c)}" data-al="card" data-i="${ci}" aria-label="Carta ${n}, ${esc(c.n)}${c.a ? ', ' + esc(c.a) : ''}, ${AL_RA[t].toLowerCase()}${ph ? '' : ', senza foto'}">${ph ? `<span class="in"><img src="${esc(srcFor(ph))}" alt="" draggable="false" decoding="async" style="${cropCss(ph)}"></span><span><span class="fo"></span></span>` : ''}${alPrint(ci)}</button>`;
+  return `<button type="button" class="ca t${t} ${ph ? 'ok' : 'no'}${nw ? ' new' : ''}" style="--u:${alCol(c)}" data-al="card" data-i="${ci}" aria-label="Carta ${n}, ${esc(c.n)}${c.a ? ', ' + esc(c.a) : ''}, ${AL_RA[t].toLowerCase()}${ph ? '' : ', senza foto'}">${ph ? `<span class="in"><img data-f="${esc(ph)}" src="${esc(srcFor(ph))}" alt="" draggable="false" decoding="async" style="${alCss(ph)}"></span><span><span class="fo"></span></span>` : ''}${alPrint(ci)}</button>`;
 }
 const AL_SEAL = c => { let p = ''; for (let i = 0; i < 40; i++){ const a = i * Math.PI / 20, r = i % 2 ? 41 : 47; p += `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`; } return `<svg class="al-se ${c || ''}" viewBox="0 0 100 100" aria-hidden="true"><path d="${p}Z" style="fill:url(#alG5)" stroke="#6d4b10" stroke-width="1.5"/><circle cx="50" cy="50" r="33" fill="#c98a1e" stroke="#6d4b10" stroke-width="1.5"/><circle cx="50" cy="50" r="29" fill="none" stroke="#ffe9a0" stroke-width="1.2" stroke-dasharray="2 3"/><path d="M35 51l11 11 20-24" fill="none" stroke="#fff6cf" stroke-width="7.500" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
 const ALSG = 'stl-album-sigilli-v1', alSgK = S => S.U.uc + '|' + CARDS.prods[S.pi][0], alSgs = () => { try { return JSON.parse(store.get(ALSG)) || []; } catch { return []; } }, alFull = S => S.L.length > 0 && alHas(S.L) === S.L.length;
@@ -555,7 +577,7 @@ function alFit(ci){
   alSize(); let to = AL.at; if (id){ const p = alPage(CARDS.cards.findIndex(c => c.id === id)); if (p) to = p; } $('.al-hd', AL.el).dataset.k = ''; alShow(to); alIdle();
 }
 async function alOpen(){
-  if (!CARDS) await loadCards(); if (!CARDS || !doc){ toast('L\'archivio non è ancora pronto: riprova tra un attimo'); return; } if (!AL.lg || !AL.re) [AL.lg, AL.re] = await Promise.all(['data/loghi.json', 'data/retri.json'].map(f => fetchJson(f).catch(() => null)));
+  if (!CARDS) await loadCards(); if (!CARDS || !doc){ toast('L\'archivio non è ancora pronto: riprova tra un attimo'); return; } if (!AL.lg || !AL.re) [AL.lg, AL.re, AL.vo] = await Promise.all(['data/loghi.json', 'data/retri.json', 'data/volti.json'].map(f => fetchJson(f).catch(() => null)));
   if (!AL.el) alDom(); AL.ph.clear(); AL.el.hidden = false; AL.on = true; AL.q = ''; AL.top = 0; BB('album'); if (AL.dirty) alBuild(); alShelf(); AL.el.focus({ preventScroll: true });
 }
 function alClose(){ if (!AL.on) return; cvClose(true); clearTimeout(alBook.t); alStop(); AL.on = false; AL.el.hidden = true; AL.b = null; AL.from = []; AL.pre.clear(); AL.pg1 = null; clearTimeout(alIdleT); for (const x of AL.el.querySelectorAll('.al-ov')) x.remove(); alLeaves(); $('.al-li', AL.el).replaceChildren(); schedule(); }
@@ -636,7 +658,7 @@ function cvSet(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), t = alTier(ci), [ui, n] = AL.pos.get(ci), U = AL.U[ui], h = alHead(U), bl = cvL(ci), el = CV.el; CV.ci = ci; CV.tier = t; const hx = alCol(c); CV.rgb = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255);
   el.className = 't' + t; el.style.setProperty('--u', hx); $('.cv-ra', el).innerHTML = `${alGem(t)}${AL_RA[t]}`;
   const vb = $('[data-cv=va]', el), vn = alVarL(ci).length; vb.textContent = `${vn} versioni`; vb.style.display = vn > 1 ? '' : 'none';
-  const f = $('.cv-f', el); f.innerHTML = `${ph ? `<img src="${esc(srcFor(ph))}" alt="" draggable="false" style="${cropCss(ph)}">` : ''}${alPrint(ci, true)}<div class="cv-fl"></div>`;
+  const f = $('.cv-f', el); f.innerHTML = `${ph ? `<img src="${esc(srcFor(ph))}" alt="" draggable="false" style="${alCss(ph)}">` : ''}${alPrint(ci, true)}<div class="cv-fl"></div>`;
   if (!CV.bk){ CV.bk = document.createElement('canvas'); $('.cv-b', el).append(CV.bk); $('.cv-b', el).insertAdjacentHTML('beforeend', '<div class="sh"></div>'); } CV.info = `${AL_KD[alKd(ci)][0]}, ${AL_WD[alWd(ci)]}`; clearTimeout(cvSayT); $('.cv-a p', el).textContent = CV.info;
   $('[data-cv=pv]', el).disabled = bl[0] === ci; $('[data-cv=nx]', el).disabled = bl[bl.length - 1] === ci; const pb = $('[data-cv=ph]', el), fb = $('[data-cv=fa]', el); pb.hidden = !!ph || readOnly; pb.style.display = pb.hidden ? 'none' : ''; pb.className = 'al-b p'; fb.className = 'al-b' + (pb.hidden ? ' p' : '');
   // la foto diventa materia per lo shader; finché non arriva (o senza WebGL) resta l'immagine normale
@@ -645,7 +667,7 @@ function cvSet(ci){
     const k = Math.min(1, 1400 / Math.max(src.naturalWidth, src.naturalHeight)), w = Math.max(1, Math.round(src.naturalWidth * k)), hh = Math.max(1, Math.round(src.naturalHeight * k)), q = document.createElement('canvas'); q.width = w; q.height = hh; q.getContext('2d').drawImage(src, 0, 0, w, hh);
     g.bindTexture(g.TEXTURE_2D, CV.tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, q);
     // stessa inquadratura del fascicolo: object-fit cover, posizione e ingrandimento
-    const [px, py, z] = (doc.photoCrop && doc.photoCrop[ph]) || [50, 50, 1], ra = w / hh / (1 / 1.4), sx = (ra > 1 ? 1 / ra : 1) / z, sy = (ra > 1 ? 1 : ra) / z; CV.uv = [sx, sy, (1 - sx) * px / 100, (1 - sy) * py / 100]; CV.has = 1; CV.cv.style.opacity = 1;
+    const [px, py, z] = alCrop(ph), ra = w / hh / (1 / 1.4), sx = (ra > 1 ? 1 / ra : 1) / z, sy = (ra > 1 ? 1 : ra) / z; CV.uv = [sx, sy, (1 - sx) * px / 100, (1 - sy) * py / 100]; CV.has = 1; CV.cv.style.opacity = 1;
   } catch (e){ console.error(e); CV.cv.style.opacity = 0; } }; if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go); }
   cvFit();
 }
