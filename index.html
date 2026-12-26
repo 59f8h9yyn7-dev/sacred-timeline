@@ -608,7 +608,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pt-y{font:700 13px/22px var(--type);color:var(--ink-2)}
 .pt-b{min-width:0}
 .pt-t{display:flex;align-items:center;gap:9px;min-height:22px}
-.pt-t .lg{position:relative;overflow:hidden;width:44px;height:20px;flex:none;border-radius:2px;background:#000;box-shadow:0 0 0 1px rgba(60,40,15,.3)}
+.pt-t .lg{position:relative;overflow:hidden;width:56px;height:24px;flex:none;border-radius:2px;background:#000;box-shadow:0 0 0 1px rgba(60,40,15,.3)}
 .pt-t .lg b{position:absolute;display:block;background-repeat:no-repeat}
 .pt-t strong{font:700 14px/1.25 var(--type)}
 .pt-as{display:block;margin-top:3px;font:700 11.5px/1.35 var(--type);color:var(--acc)}
@@ -1969,7 +1969,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '98'; // same number as VERSION in sw.js and the files in app/
+const APPV = '99'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2068,7 +2068,16 @@ function spriteCss(f, md, lvl, bw, bh){
   return { img: `url("${srcFor(f)}")`, size: '100% 100%', pos: '0 0' };
 }
 // a small contained preview of a picture (search results, inspector)
-function previewHtml(f, W, H){
+// the logos of the titles are already cut out of their black border, sharp and one file each (loghi/, made by tools/loghi.py)
+let LOGHI = {};
+// a cut-out logo that does not arrive (no network, never seen before): the small copy that is always on the phone
+function logoMiss(im){ const b = im.parentNode, d = im.dataset; if (b) b.outerHTML = previewHtml(d.f, +d.w, +d.h, true); }
+function previewHtml(f, W, H, old){
+  const lg = !old && !blobs.has(f) && LOGHI[f];
+  if (lg && lg[5]){
+    const w = r2(Math.min(W * 0.94, H * 0.88 * lg[4])), h = r2(w / lg[4]);
+    return `<b style="left:${r2((W - w) / 2)}px;top:${r2((H - h) / 2)}px;width:${w}px;height:${h}px"><img src="loghi/${lg[5]}.webp" alt="" decoding="async" draggable="false" style="display:block;width:100%;height:100%" data-f="${esc(f)}" data-w="${W}" data-h="${H}" onerror="logoMiss(this)"></b>`;
+  }
   const md = doc.media[f];
   if (!md || blobs.has(f) || !md.mini) return `<b style="inset:0;background-image:url('${esc(srcFor(f))}');background-size:contain;background-position:center"></b>`;
   const k = Math.min(W / md.w, H / md.h), bw = r2(md.w * k), bh = r2(md.h * k);
@@ -4606,7 +4615,7 @@ document.addEventListener('pointerdown', e => {
 let CARDS = null, BASE = null, cardsLoading = null, cardStack = [], cardView = null, cardOpen = -1, cardReturn = null, hoverBox = null, cardTapT = 0;
 function loadCards(){
   if (CARDS || cardsLoading) return cardsLoading;
-  cardsLoading = fetchJson('data/cards.json').then(d => {
+  cardsLoading = Promise.all([fetchJson('data/cards.json'), fetchJson('data/loghi.json', undefined, 1).then(l => { LOGHI = l; }).catch(() => {})]).then(([d]) => {
     const byText = new Map();
     for (const row of Object.values(d.idx)) for (const e of row){ if (!e) continue; const o = byText.get(e[0]); byText.set(e[0], o == null || o === e[1] ? e[1] : -1); }
     d.byText = byText; BASE = d; prepBase(); rebuildCards(); return CARDS;
@@ -4892,7 +4901,7 @@ function cardHtml(ci){
       const cls = up ? 'u' : ty, lab = up ? 'In uscita · ' + fmtSoon(date) : PRES[ty] || 'Presenza';
       const meta = lineMeta(tid, li, c), nt = note || PRES_NOTE[ty] || '';
       const sy = titleInfo(pi).y;
-      h += `<li class="pt-li"><button class="pt-ti" data-c="title" data-p="${pi}" title="Fascicolo del titolo" aria-label="Fascicolo del titolo ${esc(title)}"><svg class="i"><use href="#i-film"/></svg></button><button class="pt${/[imar]/.test(ty) ? (ty === 'r' ? ' re' : ' ind') : ''}" data-c="go" data-t="${esc(tid)}" data-l="${li}" title="Mostra sulla mappa"><span class="pt-y">${date.slice(0, 4)}${sy && sy !== date.slice(0, 4) ? `<small title="Anno in cui si svolge la storia">storia ${esc(sy)}</small>` : ''}</span><span class="pt-b"><span class="pt-t"><i class="lg">${logo && logo.f ? previewHtml(logo.f, 44, 20) : ''}</i><strong>${esc(title)}</strong></span>${meta ? `<span class="pt-as">come ${esc(meta)}</span>` : ''}${c.ep && c.ep[pi] ? `<span class="pt-ep" title="Episodi in cui compare">${esc(c.ep[pi])}</span>` : ''}${nt ? `<span class="pt-n">${esc(nt)}</span>` : ''}</span><span class="pt-tag ${cls}">${esc(lab)}</span><span class="pt-go"><svg class="i"><use href="#i-arrow"/></svg></span></button></li>`;
+      h += `<li class="pt-li"><button class="pt-ti" data-c="title" data-p="${pi}" title="Fascicolo del titolo" aria-label="Fascicolo del titolo ${esc(title)}"><svg class="i"><use href="#i-film"/></svg></button><button class="pt${/[imar]/.test(ty) ? (ty === 'r' ? ' re' : ' ind') : ''}" data-c="go" data-t="${esc(tid)}" data-l="${li}" title="Mostra sulla mappa"><span class="pt-y">${date.slice(0, 4)}${sy && sy !== date.slice(0, 4) ? `<small title="Anno in cui si svolge la storia">storia ${esc(sy)}</small>` : ''}</span><span class="pt-b"><span class="pt-t"><i class="lg">${logo && logo.f ? previewHtml(logo.f, 56, 24) : ''}</i><strong>${esc(title)}</strong></span>${meta ? `<span class="pt-as">come ${esc(meta)}</span>` : ''}${c.ep && c.ep[pi] ? `<span class="pt-ep" title="Episodi in cui compare">${esc(c.ep[pi])}</span>` : ''}${nt ? `<span class="pt-n">${esc(nt)}</span>` : ''}</span><span class="pt-tag ${cls}">${esc(lab)}</span><span class="pt-go"><svg class="i"><use href="#i-arrow"/></svg></span></button></li>`;
     }
     h += `</ol>`;
     if (aps.some(a => /[ima]/.test(a[3]))) h += `<p class="cd-legend">Flashback, visioni, ricordi e filmati d'archivio non contano come presenza piena nel progetto.</p>`;

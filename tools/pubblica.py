@@ -19,11 +19,11 @@ if new != now:
         g = re.sub(r'-\d+\.js$', f'-{new}.js', f)
         if g != f: os.rename('app/' + f, 'app/' + g)
 print('versione', new)
-subprocess.run([sys.executable, 'tools/loghi.py']) # i loghi dei titoli per l'album
+subprocess.run([sys.executable, 'tools/loghi.py']) # i loghi dei titoli, per l'album e per i fascicoli
 # l'elenco dei file da tenere per usare l'app senza rete (U06), con il loro peso
 import json
 F = []
-for d in ('img', '_blob', 'th', 'sky', 'icons', 'vendor', 'data/world', 'app', 'retro'):
+for d in ('img', '_blob', 'th', 'sky', 'icons', 'vendor', 'data/world', 'app', 'retro', 'loghi'):
     for r, _, fs in os.walk(d): F += [[f'{r}/{f}', os.path.getsize(f'{r}/{f}')] for f in fs if not f.startswith('.')]
 json.dump({'f': sorted(x for x in F if not re.match(r'app/\w+-\d+\.js$', x[0]))}, open('data/offline.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
 r = subprocess.run([sys.executable, 'tools/controlla.py'])
