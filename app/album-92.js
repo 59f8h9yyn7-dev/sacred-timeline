@@ -5,7 +5,7 @@
    AL.U = universi (con le carte numerate da 1), AL.B = raccoglitori ({U, S: serie, Q: tasche}), AL.b = quello aperto, AL.at = pagina (0 = copertina).
    Toccata, una carta si prende in mano (CV: si inclina, si gira, foglio olografico in WebGL) e da lì si apre il suo fascicolo.
    La foto è quella del fascicolo (doc.cardPhotos), niente dati in più. data/loghi.json (tools/loghi.py) dice dove sta il disegno dentro ogni logo. */
-const AL = { on: false, el: null, U: [], B: [], b: null, at: 0, pos: new Map(), wh: new Map(), dirty: true, leaf: null, q: '', ph: new Map(), size: '', N: 9, lg: null, top: 0, fan: null };
+const AL = { on: false, el: null, U: [], B: [], b: null, at: 0, pos: new Map(), wh: new Map(), dirty: true, leaf: null, q: '', ph: new Map(), size: '', N: 9, lg: null, top: 0, fan: null, rt: null };
 const ALKEY = 'stl-album-v1', ALPG = 'stl-album-segni-v1';
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -108,6 +108,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .ca.se .pl b{--ns:2em;line-height:1.05;max-height:2.1em;overflow:hidden}.ca.se .pl i{color:#fff}
 .ca.new{animation:alstick .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes alstick{from{transform:scale(1.35) rotate(-7deg);opacity:0}}
 .ca.hit{outline:3px solid #fff;outline-offset:2px}
+.al-vr{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+.al-vr h3{margin:22px 16px 12px;font:800 24px/1 var(--font-display);text-transform:uppercase}.al-vr>.al-no{margin:0 16px 14px;padding:0;font-weight:500;color:var(--ik2)}
+.al-rg3{display:grid;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;padding:0 16px;max-width:700px}
+.al-rt{padding:0;border:0;background:none;color:inherit;text-align:center;min-width:0;-webkit-tap-highlight-color:transparent}.al-rt canvas{display:block;width:100%;aspect-ratio:5/7;border-radius:5.5%/3.9%;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.al-rt b{display:block;margin-top:8px;font:700 14px/1.2 var(--font-ui)}.al-rt em{display:block;margin-top:2px;font:500 13px/1.2 var(--font-ui);font-style:normal;color:var(--ik2)}
+.al-rh{display:grid;place-items:center;padding:14px 0 0}.al-rh canvas{width:min(46vw,210px);aspect-ratio:5/7;border-radius:5.5%/3.9%;box-shadow:0 10px 26px rgba(0,0,0,.7)}
+.al-vr .al-l{content-visibility:auto;contain-intrinsic-size:auto 56px}
+.al-go{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 /* ---- ricerca ---- */
 .al-re{padding:0 16px}.al-re h4{margin:18px 0 4px;font:700 15px/1.2 var(--font-ui);color:var(--or)}
 .al-l{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;border-bottom:1px solid rgba(255,255,255,.1);background:none;color:inherit;text-align:left}
@@ -200,11 +208,28 @@ function alPrint(ci, full){
   return `<span class="cf">${alInk(alTier(ci))}${alPh(ci) ? '' : `<span class="vu${n > 99 ? ' l' : ''}">${n}</span>`}<span class="ug"><b>${esc(alCd(AL.U[AL.pos.get(ci)[0]].uc))}</b></span>${alPh(ci) ? `<span class="nu">${n}</span>` : ''}<span class="pl"><b style="--ns:${ns.toFixed(2)}em${l2 ? '' : ';white-space:nowrap'}">${esc(nm)}</b>${c.a ? `<i>${esc(c.a)}</i>` : ''}</span></span>`;
 }
 /* ---- il retro: di chi è la famiglia (regole in data/retri.json, scritte in tools/retri.py) ---- */
-function alFam(ci){
-  const R = AL.re, c = CARDS.cards[ci]; if (!R) return null; if (!R.rx){ R.rx = {}; for (const k of ['nome', 'aff', 'tit']) R.rx[k] = R[k].map(([f, r]) => [f, new RegExp(r)]); }
-  const N = s => norm(s || '').trim().replace(/^mecha-/, ''), hit = (L, s) => { const x = s && L.find(([, r]) => r.test(s)); return x ? x[0] || '' : null; }, me = N(c.n), own = hit(R.rx.nome.filter(([f]) => f === 'miles' || f === 'gwen'), me); if (own) return own;
-  for (const s of [...(c.a || '').split('/'), c.n]){ const f = hit(R.rx.nome, N(s)); if (f != null) return f; } const w = AL.wh.get(ci), S = w && AL.B[w[0]].S.find(S => S.L.includes(ci));
-  const af = hit(R.rx.aff, N(c.f)); return af != null ? af : (S ? hit(R.rx.tit, N(CARDS.prods[S.pi][1])) : null);
+function alFamW(ci){ // [famiglia o null, perché: 1 nome o alias, 2 squadra, 3 titolo del debutto]
+  const R = AL.re, c = CARDS.cards[ci]; if (!R) return [null, 3]; if (!R.rx){ R.rx = {}; for (const k of ['nome', 'aff', 'tit']) R.rx[k] = R[k].map(([f, r]) => [f, new RegExp(r)]); }
+  const N = s => norm(s || '').trim().replace(/^mecha-/, ''), hit = (L, s) => { const x = s && L.find(([, r]) => r.test(s)); return x ? x[0] || '' : null; }, me = N(c.n), own = hit(R.rx.nome.filter(([f]) => f === 'miles' || f === 'gwen'), me); if (own) return [own, 1];
+  for (const s of [...(c.a || '').split('/'), c.n]){ const f = hit(R.rx.nome, N(s)); if (f != null) return [f || null, f ? 1 : 3]; } const af = hit(R.rx.aff, N(c.f)); if (af != null) return [af || null, af ? 2 : 3]; const S = alSerie(ci);
+  return [S ? hit(R.rx.tit, N(CARDS.prods[S.pi][1])) || null : null, 3];
+}
+const alSerie = ci => { const w = AL.wh.get(ci); return w && AL.B[w[0]].S.find(S => S.L.includes(ci)); }, alFam = ci => alFamW(ci)[0];
+/* ---- tutti i retro in un elenco: si tocca un retro e si vede chi lo usa, uno per uno (richiesta dell'utente, 26/12/2026) ---- */
+const AL_FN = [['Iron Man e Captain America', { iron: 'Iron Man', arco: 'Reattore Arc', war: 'War Machine', cap: 'Captain America', inverno: 'Soldato d\'Inverno', falcon: 'Falcon' }], ['Thor, Hulk e Avengers', { thor: 'Thor', loki: 'Loki', hulk: 'Hulk', gamma: 'Raggi gamma', widow: 'Vedova Nera', hawk: 'Occhio di Falco', ave: 'Avengers', shield: 'S.H.I.E.L.D.', fury: 'Nick Fury', hydra: 'Hydra' }], ['Altri eroi degli Avengers', { ant: 'Ant-Man', wasp: 'Wasp', panther: 'Black Panther', vision: 'Visione', witch: 'Scarlet Witch', quick: 'Quicksilver', strange: 'Doctor Strange', cm: 'Captain Marvel', msm: 'Ms. Marvel', anelli: 'Dieci Anelli' }], ['Mondo di Spider-Man', { spider: 'Spider-Man', ragno: 'Mondo di Spider-Man', miles: 'Miles Morales', gwen: 'Ghost-Spider', venom: 'Venom', carnage: 'Carnage' }], ['Spazio e Fantastici Quattro', { guard: 'Guardiani', lord: 'Star-Lord', gamora: 'Gamora', drax: 'Drax', groot: 'Groot', rocket: 'Rocket', ravager: 'Ravagers', nova: 'Nova Corps', ff: 'Fantastici Quattro' }], ['X-Men e Deadpool', { xmen: 'X-Men', wolv: 'Wolverine', fenice: 'Fenice', dead: 'Deadpool' }], ['Eroi di strada e della notte', { dd: 'Daredevil', pun: 'Punisher', luke: 'Luke Cage', jess: 'Jessica Jones', elek: 'Elektra', fist: 'Iron Fist', moon: 'Moon Knight', ghost: 'Ghost Rider' }]];
+function alGroups(){ // chiave → {nome, numero, carte: [[ci, perché]]}; chi non ha famiglia sta sotto il suo titolo (chiave t + indice)
+  const G = new Map(); let n = 0; for (const [, F] of AL_FN) for (const k in F) G.set(k, { k, nm: F[k], no: ++n, L: [] });
+  for (const ci of AL.pos.keys()){ const [f, w] = alFamW(ci); let k = f; if (!k){ const S = alSerie(ci); k = 't' + S.pi; if (!G.has(k)) G.set(k, { k, nm: CARDS.prods[S.pi][1], L: [] }); } if (!G.has(k)) G.set(k, { k, nm: k, L: [] }); G.get(k).L.push([ci, w]); }
+  for (const g of G.values()) if (g.no == null) g.no = ++n; for (const g of G.values()) g.top = g.L.length ? g.L.reduce((a, b) => alScore(CARDS.cards[b[0]]) > alScore(CARDS.cards[a[0]]) ? b : a)[0] : -1; return G;
+}
+const alVoce = g => `<button type="button" class="al-rt" data-al="rt" data-k="${g.k}" aria-label="Retro ${g.no}, ${esc(g.nm)}: ${g.L.length} carte"><canvas width="${AL.rw}" height="${Math.round(AL.rw * 1.4)}" data-top="${g.top}"></canvas><b>${g.no}. ${esc(g.nm)}</b><em>${g.L.length} ${g.L.length === 1 ? 'carta' : 'carte'}</em></button>`;
+function alRetro(k, keep){ // k vuoto = tutti i retro, altrimenti l'elenco di uno
+  const el = AL.el, v = $('.al-vr', el), y = keep ? v.scrollTop : k ? 0 : AL.rtY || 0; if (AL.rt === '' && k) AL.rtY = v.scrollTop; AL.rt = k || ''; const G = AL.gr2 = alGroups(), g = k && G.get(k); AL.rw = Math.round(Math.min(230, (Math.min(innerWidth, 700) - 56) / 3 * Math.min(devicePixelRatio || 1, 2)));
+  $('.al-li', el).hidden = true; v.hidden = false; $('[data-al=li]', el).hidden = false; $('.al-tt', el).textContent = g ? `${g.no}. ${g.nm}` : 'Retro delle carte'; $('.al-ts', el).textContent = g ? `${g.L.length} ${g.L.length === 1 ? 'carta' : 'carte'} con questo retro` : `${[...G.values()].filter(x => x.L.length).length} retro, ${AL.pos.size.toLocaleString('it-IT')} carte`;
+  if (!g) v.innerHTML = AL_FN.map(([t, F]) => `<h3>${esc(t)}</h3><div class="al-rg3">${Object.keys(F).map(f => alVoce(G.get(f))).join('')}</div>`).join('') + `<h3>Col logo del titolo</h3><p class="al-no">Chi non ha un logo di famiglia mostra quello del titolo in cui debutta.</p><div class="al-rg3">${[...G.values()].filter(x => x.k[0] === 't' && /^t\d/.test(x.k)).sort((a, b) => a.no - b.no).map(alVoce).join('')}</div>`;
+  else { const nm = ci => { const c = CARDS.cards[ci]; return c.n + (c.a ? ' / ' + c.a : ''); }, row = ([ci]) => { const U = AL.U[AL.pos.get(ci)[0]], S = alSerie(ci); return `<button type="button" class="al-l" style="--u:${U.col}" data-al="cc" data-i="${ci}"><span>${esc(nm(ci))}<small>${esc(alHead(U))}, ${esc(CARDS.prods[S.pi][1])}</small></span></button>`; };
+    const T = /^t\d/.test(g.k) ? { 3: 'Tutte le carte' } : { 1: 'Per nome o alias', 2: 'Per squadra', 3: 'Per il titolo in cui debuttano' }; v.innerHTML = `<div class="al-rh"><canvas width="460" height="644" data-top="${g.top}"></canvas></div>` + [1, 2, 3].map(w => { const L = g.L.filter(x => x[1] === w).sort((a, b) => nm(a[0]).localeCompare(nm(b[0]), 'it') || AL.pos.get(a[0])[0] - AL.pos.get(b[0])[0]); return L.length ? `<h3>${T[w]} (${L.length})</h3><div class="al-re">${L.map(row).join('')}</div>` : ''; }).join(''); }
+  for (const c of v.querySelectorAll('canvas')) if (+c.dataset.top >= 0) alBack(+c.dataset.top, c); v.scrollTop = y;
 }
 const AL_WEB = (() => { let s = ''; for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8; s += `M125 175L${(125 + 230 * Math.cos(a)).toFixed(1)} ${(175 + 230 * Math.sin(a)).toFixed(1)}`; } for (let r = 34; r < 230; r += 24) for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, b = a + Math.PI / 8, m = a + Math.PI / 16, q = r * 0.86; s += `M${(125 + r * Math.cos(a)).toFixed(1)} ${(175 + r * Math.sin(a)).toFixed(1)}Q${(125 + q * Math.cos(m)).toFixed(1)} ${(175 + q * Math.sin(m)).toFixed(1)} ${(125 + r * Math.cos(b)).toFixed(1)} ${(175 + r * Math.sin(b)).toFixed(1)}`; } return s; })();
 const alImg = u => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
@@ -236,7 +261,7 @@ const alBi = (B, i) => `<button type="button" class="al-bi" style="--u:${B.col}"
 function alHero(){
   const all = [...AL.pos.keys()], got = all.filter(alPh), N = x => x.toLocaleString('it-IT'), seen = new Set(), top = got.map(ci => [ci, alScore(CARDS.cards[ci])]).sort((a, b) => b[1] - a[1]).filter(([ci]) => { const n = CARDS.cards[ci].n; return !seen.has(n) && seen.add(n); }).slice(0, 12).map(x => x[0]);
   if (!AL.fan || AL.fan.some(ci => !CARDS.cards[ci] || !alPh(ci))) AL.fan = top.sort(() => Math.random() - 0.5).slice(0, 3); const s = store.get(ALKEY), ci = s ? CARDS.cards.findIndex(c => c.id === s) : -1, w = AL.wh.get(ci);
-  return `<div class="al-he"><div class="al-fan">${AL.fan.map(alSt).join('')}</div><p>${N(got.length)} carte su ${N(all.length)}, in ${AL.U.length} universi</p><ul class="al-rr">${[1, 2, 3, 4, 5].map(t => { const L = all.filter(ci => alTier(ci) === t); return `<li class="t${t}" aria-label="${AL_RP[t]}: ${alHas(L)} su ${L.length}">${alGem(t)}<b>${alHas(L)}</b>su ${N(L.length)}</li>`; }).join('')}</ul>${w ? `<button class="al-b p" data-al="go" data-i="${ci}">Riprendi da ${esc(AL.B[w[0]].hd)}</button>` : ''}</div>`;
+  return `<div class="al-he"><div class="al-fan">${AL.fan.map(alSt).join('')}</div><p>${N(got.length)} carte su ${N(all.length)}, in ${AL.U.length} universi</p><ul class="al-rr">${[1, 2, 3, 4, 5].map(t => { const L = all.filter(ci => alTier(ci) === t); return `<li class="t${t}" aria-label="${AL_RP[t]}: ${alHas(L)} su ${L.length}">${alGem(t)}<b>${alHas(L)}</b>su ${N(L.length)}</li>`; }).join('')}</ul><div class="al-go">${w ? `<button class="al-b p" data-al="go" data-i="${ci}">Riprendi da ${esc(AL.B[w[0]].hd)}</button>` : ''}<button class="al-b" data-al="rt" data-k="">Retro delle carte</button></div></div>`;
 }
 function alShelves(){
   return AL_SC.map(([sc, t]) => { const L = AL.B.map((B, i) => [B, i]).filter(([B]) => B.sc === sc), R = []; for (let i = 0; i < L.length; i += 3) R.push(L.slice(i, i + 3)); return R.length ? `<h3 data-sc="${sc}">${t}</h3>${R.map(r => `<div class="al-rw">${r.map(([B, i]) => alBi(B, i)).join('')}</div>`).join('')}` : ''; }).join('');
@@ -297,16 +322,17 @@ function alBook(bi, page, hit, from){
   if (!a || cvCalm()){ alShow(page, hit); return; } alShow(0); const bk = $('.al-bk', el), b = bk.getBoundingClientRect(), t = 'transform .42s cubic-bezier(.22,.8,.25,1)';
   bk.style.transformOrigin = '0 0'; bk.style.transform = `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})`; void bk.offsetWidth; bk.style.transition = t; bk.style.transform = 'none'; clearTimeout(alBook.t); alBook.t = setTimeout(() => { bk.style.transition = bk.style.transform = ''; if (AL.on && AL.b === B && !AL.at && !AL.leaf) alGo(page, hit); }, 520);
 }
-function alShelf(){ clearTimeout(alBook.t); alStop(); const el = AL.el, bk = $('.al-bk', el); bk.style.transition = bk.style.transform = ''; AL.b = null; alLeaves(); el.classList.remove('bk'); el.style.removeProperty('--u'); $('.al-rm', el).hidden = $('.al-tb', el).hidden = $('[data-al=li]', el).hidden = true; $('.al-li', el).hidden = false; $('.al-tt', el).textContent = 'Archivio delle varianti'; $('.al-ts', el).textContent = ''; alLib(); }
+function alShelf(){ clearTimeout(alBook.t); alStop(); AL.rt = null; $('.al-vr', AL.el).hidden = true; $('.al-vr', AL.el).replaceChildren(); const el = AL.el, bk = $('.al-bk', el); bk.style.transition = bk.style.transform = ''; AL.b = null; alLeaves(); el.classList.remove('bk'); el.style.removeProperty('--u'); $('.al-rm', el).hidden = $('.al-tb', el).hidden = $('[data-al=li]', el).hidden = true; $('.al-li', el).hidden = false; $('.al-tt', el).textContent = 'Archivio delle varianti'; $('.al-ts', el).textContent = ''; alLib(); }
 
+function alUp(){ if (AL.rt) alRetro(''); else alShelf(); } // un passo indietro
 function alDom(){
   const el = AL.el = document.createElement('section'); el.id = 'al'; el.tabIndex = -1; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Archivio delle varianti');
-  el.innerHTML = `${AL_DEF}<div class="al-top"><button class="al-b r" data-al="li" aria-label="Torna alla libreria" hidden><svg class="i"><use href="#i-back"/></svg></button><div><b class="al-tt"></b><small class="al-ts" aria-live="polite"></small></div><button class="al-b r" data-al="x" aria-label="Chiudi l'album"><svg class="i"><use href="#i-close"/></svg></button></div><div class="al-li"></div><div class="al-rm" hidden><div class="al-bk"><div class="al-bd"></div><div class="al-rg">${AL_HO.map(y => `<i style="top:${y}%"></i>`).join('')}</div></div></div><nav class="al-tb" aria-label="Titoli del raccoglitore" hidden></nav>`;
+  el.innerHTML = `${AL_DEF}<div class="al-top"><button class="al-b r" data-al="li" aria-label="Torna alla libreria" hidden><svg class="i"><use href="#i-back"/></svg></button><div><b class="al-tt"></b><small class="al-ts" aria-live="polite"></small></div><button class="al-b r" data-al="x" aria-label="Chiudi l'album"><svg class="i"><use href="#i-close"/></svg></button></div><div class="al-li"></div><div class="al-vr" hidden></div><div class="al-rm" hidden><div class="al-bk"><div class="al-bd"></div><div class="al-rg">${AL_HO.map(y => `<i style="top:${y}%"></i>`).join('')}</div></div></div><nav class="al-tb" aria-label="Titoli del raccoglitore" hidden></nav>`;
   $('#app').insertBefore(el, $('#cardWrap'));
   let D = null, mute = 0;
   el.addEventListener('click', e => {
     if (performance.now() < mute){ e.preventDefault(); e.stopPropagation(); return; } const b = e.target.closest('[data-al]'); if (!b) return; const a = b.dataset.al;
-    if (a === 'x') alClose(); else if (a === 'li') alShelf(); else if (a === 'tb') alGo(+b.dataset.p); else if (a === 'bk') alBook(+b.dataset.b, null, null, $('.al-co', b));
+    if (a === 'x') alClose(); else if (a === 'li') alUp(); else if (a === 'rt'){ if (AL.rt == null) AL.top = $('.al-li', el).scrollTop; alRetro(b.dataset.k); } else if (a === 'cc') cvOpen(+b.dataset.i); else if (a === 'tb') alGo(+b.dataset.p); else if (a === 'bk') alBook(+b.dataset.b, null, null, $('.al-co', b));
     else if (a === 'go'){ if (document.activeElement) document.activeElement.blur(); if (b.dataset.i != null){ const i = +b.dataset.i, w = AL.wh.get(i); if (w) alBook(w[0], w[1], i); } else alBook(+b.dataset.b, +b.dataset.p); }
     else if (a === 'sc'){ const li = $('.al-li', el), i = $('.al-fi input', el); if (AL.q){ AL.q = i.value = ''; $('.al-ri', el).innerHTML = alShelves(); } const h = $(`h3[data-sc="${b.dataset.k}"]`, el); if (h) li.scrollTo({ top: h.offsetTop - li.offsetTop - $('.al-fi', el).offsetHeight - 14, behavior: 'auto' }); }
     else if (a === 'set') openTitle(+b.dataset.p, true); else if (a === 'card') cvOpen(+b.dataset.i, b);
@@ -325,14 +351,14 @@ function alDom(){
 }
 // ridisegna quello che si vede (foto nuova, archivio cambiato, schermo girato), restando sulla stessa carta
 function alFit(ci){
-  if (!AL.on) return; const id = ci != null && CARDS.cards[ci] ? CARDS.cards[ci].id : null; if (AL.dirty) alBuild(); if (!AL.b){ if ($('.al-li', AL.el).hidden) alShelf(); else { AL.top = $('.al-li', AL.el).scrollTop; alLib(); } return; }
+  if (!AL.on) return; const id = ci != null && CARDS.cards[ci] ? CARDS.cards[ci].id : null; if (AL.dirty) alBuild(); if (AL.rt != null){ alRetro(AL.rt, true); return; } if (!AL.b){ if ($('.al-li', AL.el).hidden) alShelf(); else { AL.top = $('.al-li', AL.el).scrollTop; alLib(); } return; }
   alSize(); let to = AL.at; if (id){ const w = AL.wh.get(CARDS.cards.findIndex(c => c.id === id)); if (w && AL.B[w[0]] === AL.b) to = w[1]; } alShow(to);
 }
 async function alOpen(){
   if (!CARDS) await loadCards(); if (!CARDS || !doc){ toast('L\'archivio non è ancora pronto: riprova tra un attimo'); return; } if (!AL.lg || !AL.re) [AL.lg, AL.re] = await Promise.all(['data/loghi.json', 'data/retri.json'].map(f => fetchJson(f).catch(() => null)));
   if (!AL.el) alDom(); AL.ph.clear(); AL.el.hidden = false; AL.on = true; AL.q = ''; AL.top = 0; BB('album'); if (AL.dirty) alBuild(); alShelf(); AL.el.focus({ preventScroll: true });
 }
-function alClose(){ if (!AL.on) return; cvClose(true); clearTimeout(alBook.t); alStop(); AL.on = false; AL.el.hidden = true; AL.b = null; alLeaves(); $('.al-li', AL.el).replaceChildren(); schedule(); }
+function alClose(){ if (!AL.on) return; cvClose(true); clearTimeout(alBook.t); alStop(); AL.on = false; AL.el.hidden = true; AL.b = null; AL.rt = null; alLeaves(); $('.al-li', AL.el).replaceChildren(); $('.al-vr', AL.el).replaceChildren(); schedule(); }
 
 /* ---- la carta in mano: il davanti è dipinto da uno shader che sa quanto è inclinata, il dietro c'è il logo della sua famiglia ---- */
 const CV = { on: false, ci: -1, el: null, gl: null, raf: 0, rx: 0, ry: 0, vx: 0, vy: 0, to: 0, sc: 1, ox: 0, oy: 0, bo: 1, t: 0, D: null, tex: null, has: 0, uv: [1, 1, 0, 0], fl: 0, src: null };
@@ -462,7 +488,7 @@ window.__cv = CV;
 }
 addEventListener('keydown', e => {
   if (!AL.on || !$('#cardWrap').hidden || !$('#lbx').hidden) return; const typ = e.target.type === 'search'; if (CV.on){ if (e.key === 'Escape') cvClose(); else if (e.key === 'ArrowRight') cvStep(1); else if (e.key === 'ArrowLeft') cvStep(-1); else { e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); return; }
-  if (e.key === 'Escape') AL.b ? alShelf() : alClose(); else if (AL.b && e.key === 'ArrowRight') alGo(AL.at + 1); else if (AL.b && e.key === 'ArrowLeft') alGo(AL.at - 1); else if (e.key !== 'Tab' && !typ && e.key !== 'Enter' && e.key !== ' '){ e.stopImmediatePropagation(); return; } else { e.stopImmediatePropagation(); return; }
+  if (e.key === 'Escape') AL.b || AL.rt != null ? alUp() : alClose(); else if (AL.b && e.key === 'ArrowRight') alGo(AL.at + 1); else if (AL.b && e.key === 'ArrowLeft') alGo(AL.at - 1); else if (e.key !== 'Tab' && !typ && e.key !== 'Enter' && e.key !== ' '){ e.stopImmediatePropagation(); return; } else { e.stopImmediatePropagation(); return; }
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 window.__al = AL;
