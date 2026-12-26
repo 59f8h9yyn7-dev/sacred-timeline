@@ -335,8 +335,7 @@ async function alOpen(){
 function alClose(){ if (!AL.on) return; cvClose(true); clearTimeout(alBook.t); alStop(); AL.on = false; AL.el.hidden = true; AL.b = null; alLeaves(); $('.al-li', AL.el).replaceChildren(); schedule(); }
 
 /* ---- la carta in mano: il davanti è dipinto da uno shader che sa quanto è inclinata, il dietro c'è il logo della sua famiglia ---- */
-const CV = { on: false, ci: -1, el: null, gl: null, raf: 0, rx: 0, ry: 0, vx: 0, vy: 0, to: 0, sc: 1, ox: 0, oy: 0, gx: 0, gy: 0, g0: null, gyro: false, t: 0, D: null, tex: null, has: 0, uv: [1, 1, 0, 0], fl: 0, src: null };
-const CV_GYRO = 'stl-carte-inclina-v1';
+const CV = { on: false, ci: -1, el: null, gl: null, raf: 0, rx: 0, ry: 0, vx: 0, vy: 0, to: 0, sc: 1, ox: 0, oy: 0, bo: 1, t: 0, D: null, tex: null, has: 0, uv: [1, 1, 0, 0], fl: 0, src: null };
 const CV_VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 const CV_FS = `precision highp float;varying vec2 v;uniform sampler2D P;uniform vec4 K;uniform vec2 L,R;uniform float T,H,Q,F;uniform vec3 C;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -391,7 +390,7 @@ const cvCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function cvDom(){
   const el = CV.el = document.createElement('div'); el.id = 'cv'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Carta');
   el.innerHTML = `<div class="cv-t"><div class="cv-ra"></div><button class="al-b r" data-cv="x" aria-label="Torna alla pagina"><svg class="i"><use href="#i-close"/></svg></button></div><div class="cv-s"><div class="cv-c"><div class="cv-f"></div><div class="cv-b"></div></div></div><div class="cv-a"><p>Trascinala per inclinarla, toccala per girarla</p><div><button class="al-b r" data-cv="pv" aria-label="Carta precedente"><svg class="i"><use href="#i-back"/></svg></button><button class="al-b" data-cv="ph"><svg class="i"><use href="#i-camera"/></svg>Aggiungi foto</button><button class="al-b" data-cv="fa">Fascicolo</button><button class="al-b r" data-cv="nx" aria-label="Carta successiva"><svg class="i"><use href="#i-next"/></svg></button></div></div><input type="file" accept="image/*" hidden>`;
-  el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-cv]'); if (!b) return; const a = b.dataset.cv; if (a === 'x') cvClose(); else if (a === 'pv') cvStep(-1); else if (a === 'nx') cvStep(1); else if (a === 'fa') openCard(CV.ci, true, { alb: 1 }); else if (a === 'ph') $('input', el).click(); else if (a === 'gy') cvAsk(b); });
+  el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-cv]'); if (!b) return; const a = b.dataset.cv; if (a === 'x') cvClose(); else if (a === 'pv') cvStep(-1); else if (a === 'nx') cvStep(1); else if (a === 'fa') openCard(CV.ci, true, { alb: 1 }); else if (a === 'ph') $('input', el).click(); });
   $('input', el).addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0], ci = CV.ci, id = CARDS.cards[ci].id; e.target.value = ''; if (!f) return; const name = await ingestPortrait(f); if (!name){ cvSay('Questa foto non si apre: provane un\'altra'); return; }
     doc.cardPhotos = doc.cardPhotos || {}; doc.cardPhotos[id] = name; markDirty(); maybeExplainSaving(); alFit(ci); if (CV.on && CV.ci === ci){ cvSet(ci); if (!cvCalm()){ CV.ry = -540; CV.vy = 0; CV.fl = 1; } if (navigator.vibrate) navigator.vibrate(20); cvSay(`Carta ottenuta: ${AL_RA[alTier(ci)].toLowerCase()}`); }
@@ -424,7 +423,8 @@ function cvSet(ci){
   cvFit();
 }
 function cvDraw(){
-  const S = CV, bob = cvCalm() || S.D ? 0 : 1, gx = S.gx + bob * Math.sin(S.t * 0.9) * (S.gyro ? 1 : 5), gy = S.gy + bob * Math.sin(S.t * 0.7 + 1) * (S.gyro ? 0.7 : 3), ry = S.ry + gx, rx = S.rx + gy, a0 = ((ry % 360) + 540) % 360 - 180, bk = Math.abs(a0) > 90; if (S.sd !== bk){ S.sd = bk; $('.cv-f', S.el).style.visibility = bk ? 'hidden' : 'visible'; $('.cv-b', S.el).style.visibility = bk ? 'visible' : 'hidden'; }
+  const S = CV, still = cvCalm() || S.D || Math.round(S.to / 180) % 2 !== 0; S.bo += ((still ? 0 : 1) - S.bo) * 0.08; /* il davanti ondeggia appena per far vivere il foglio, il retro sta fermo */
+  const ry = S.ry + S.bo * Math.sin(S.t * 0.9) * 5, rx = S.rx + S.bo * Math.sin(S.t * 0.7 + 1) * 3, a0 = ((ry % 360) + 540) % 360 - 180, bk = Math.abs(a0) > 90; if (S.sd !== bk){ S.sd = bk; $('.cv-f', S.el).style.visibility = bk ? 'hidden' : 'visible'; $('.cv-b', S.el).style.visibility = bk ? 'visible' : 'hidden'; }
   $('.cv-c', S.el).style.transform = `translate3d(${S.ox.toFixed(1)}px,${S.oy.toFixed(1)}px,0) scale(${S.sc.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${(bk ? ry + 180 : ry).toFixed(2)}deg)`;
   let a = bk ? 0 : a0; const lx = clamp(a / 32, -1.6, 1.6), ly = clamp(-rx / 28, -1.6, 1.6), nm = $('.cv-f .pl', S.el); if (nm) nm.style.transform = `translate3d(${(lx * 4).toFixed(1)}px,${(ly * 3).toFixed(1)}px,0)`;
   { const sh = $('.cv-b .sh', S.el), b = ((ry + 90) % 180 + 180) % 180 - 90; if (sh) sh.style.transform = `translate3d(${(b * 1.5).toFixed(1)}%,${(rx * 1.2).toFixed(1)}%,0)`; }
@@ -440,13 +440,9 @@ function cvOpen(ci, from){
   if (!CV.el) cvDom(); const S = CV; $('#al').append(S.el); S.on = true; cvSet(ci); S.rx = S.vx = S.vy = S.fl = 0; S.t = 0; S.to = 0; S.ry = cvCalm() ? 0 : -150; S.sc = 1; S.ox = S.oy = 0;
   if (from && !cvCalm()){ const a = from.getBoundingClientRect(), b = $('.cv-s', S.el).getBoundingClientRect(); S.sc = a.width / $('.cv-c', S.el).offsetWidth; S.ox = a.left + a.width / 2 - b.left - b.width / 2; S.oy = a.top + a.height / 2 - b.top - b.height / 2; S.ry = 0; S.vy = 420; }
   S.last = performance.now(); cancelAnimationFrame(S.raf); cvDraw(); S.raf = requestAnimationFrame(cvTick); S.el.focus({ preventScroll: true }); BB('carta'); if (!store.get('stl-carte-gira-v1')){ store.set('stl-carte-gira-v1', '1'); cvSay('Trascinala per inclinarla, toccala per girarla'); }
-  const O = window.DeviceOrientationEvent; let g = $('[data-cv=gy]', S.el); if (g) g.remove(); if (O && COARSE && !S.gyro){ if (!O.requestPermission || store.get(CV_GYRO)) cvAsk(); else { $('.cv-ra', S.el).insertAdjacentHTML('afterend', '<button class="al-b" data-cv="gy" aria-label="Muovi la carta inclinando il telefono" style="margin-left:auto;margin-right:8px">Inclina</button>'); } } else if (S.gyro) cvListen(true);
 }
-async function cvAsk(b){ const O = window.DeviceOrientationEvent; try { if (!O.requestPermission || await O.requestPermission() === 'granted'){ store.set(CV_GYRO, '1'); if (b) b.remove(); if (CV.on) cvListen(true); } else if (b) cvSay('Senza il permesso puoi trascinarla col dito'); } catch { if (b) cvSay('Qui l\'inclinazione non c\'è: trascinala col dito'); } }
-function cvOri(e){ if (e.beta == null) return; const S = CV; S.gyro = true; if (!S.g0) S.g0 = [e.gamma, e.beta]; const w = x => ((x + 540) % 360) - 180, x = w(e.gamma - S.g0[0]), y = w(e.beta - S.g0[1]); S.g0[0] += x * 0.006; S.g0[1] += y * 0.006; S.gx += (clamp(x * 0.8, -26, 26) - S.gx) * 0.25; S.gy += (clamp(-y * 0.7, -22, 22) - S.gy) * 0.25; }
-function cvListen(on){ removeEventListener('deviceorientation', cvOri); CV.g0 = null; CV.gx = CV.gy = 0; if (on) addEventListener('deviceorientation', cvOri); }
 function cvStep(d){ const L = AL.B[AL.wh.get(CV.ci)[0]].L, ci = L[L.indexOf(CV.ci) + d]; if (ci == null) return; cvSet(ci); CV.to = 0; CV.ry = cvCalm() ? 0 : d * 75; CV.vy = 0; CV.rx = CV.fl = 0; CV.ox = cvCalm() ? 0 : d * 140; }
-function cvClose(quick){ const S = CV; if (!S.on) return; S.on = false; cancelAnimationFrame(S.raf); cvListen(false); S.el.remove(); S.D = null; if (!quick) { const w = AL.wh.get(S.ci); if (AL.b && w && AL.B[w[0]] === AL.b) alShow(w[1], S.ci); } }
+function cvClose(quick){ const S = CV; if (!S.on) return; S.on = false; cancelAnimationFrame(S.raf); S.el.remove(); S.D = null; if (!quick) { const w = AL.wh.get(S.ci); if (AL.b && w && AL.B[w[0]] === AL.b) alShow(w[1], S.ci); } }
 window.__cv = CV;
 
 /* ---- il fascicolo aperto dall'album: avanti e indietro seguono le figurine, chiudendolo si torna alla pagina giusta ---- */
