@@ -1,11 +1,11 @@
 'use strict';
 /* Sacred Timeline — l'album delle varianti. Script classico: usa le variabili di index.html, arriva con needApp('album').
    Rifatto il 26/12/2026 su richiesta dell'utente («un album di carte collezionabili figo, bello bello bello»):
-   una libreria di raccoglitori, uno per universo, sugli scaffali; dentro, pagine ad anelli con sei tasche trasparenti; ogni titolo comincia con la sua carta-titolo.
+   una libreria di raccoglitori, uno per universo, sugli scaffali; dentro, pagine ad anelli con nove tasche trasparenti; ogni titolo comincia con la sua carta-titolo.
    AL.U = universi (con le carte numerate da 1), AL.B = raccoglitori ({U, S: serie, Q: tasche}), AL.b = quello aperto, AL.at = pagina (0 = copertina).
    Toccata, una carta si prende in mano (CV: si inclina, si gira, foglio olografico in WebGL) e da lì si apre il suo fascicolo.
    La foto è quella del fascicolo (doc.cardPhotos), niente dati in più. data/loghi.json (tools/loghi.py) dice dove sta il disegno dentro ogni logo. */
-const AL = { on: false, el: null, U: [], B: [], b: null, at: 0, pos: new Map(), wh: new Map(), dirty: true, leaf: null, q: '', ph: new Map(), size: '', N: 6, lg: null, top: 0, fan: null };
+const AL = { on: false, el: null, U: [], B: [], b: null, at: 0, pos: new Map(), wh: new Map(), dirty: true, leaf: null, q: '', ph: new Map(), size: '', N: 9, lg: null, top: 0, fan: null };
 const ALKEY = 'stl-album-v1', ALPG = 'stl-album-segni-v1';
 
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -59,7 +59,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .al-f{position:absolute;inset:0;overflow:hidden;border-radius:3px 10px 10px 3px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
   background:linear-gradient(90deg,rgba(0,0,0,.6),transparent 34px),repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),linear-gradient(160deg,color-mix(in srgb,var(--u) 15%,#24262d),color-mix(in srgb,var(--u) 7%,#121318))}
 .al-f>u{position:absolute;left:17px;width:13px;height:13px;margin-top:-6px;border-radius:50%;background:#050608;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,255,255,.25)}
-.al-gr{position:absolute;left:36px;right:9px;top:9px;bottom:9px;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:7px}
+.al-gr{position:absolute;left:30px;right:9px;top:8px;bottom:8px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:5px}
+/* nelle tasche le carte sono piccole: scritte in proporzione più grandi */
+.al-bk .cf .ug{height:2.9em}.al-bk .cf .ug b{font-size:2.2em}.al-bk .cf .nu{font-size:2.6em;top:.5em;right:.6em}.al-bk .cf .pl{gap:.1em;left:1.2em;right:1.2em}.al-bk .cf .pl i{font-size:2.25em}.al-bk .ca.se .pl b{--ns:2.5em}
 .al-pk{position:relative;display:grid;place-items:center;border-radius:7px;background:rgba(0,0,0,.24);box-shadow:inset 0 2px 7px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.1)}
 .al-pk::after{content:"";position:absolute;inset:0;border-radius:7px;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.3) 0,rgba(255,255,255,.05) 3px,transparent 9px),linear-gradient(118deg,rgba(255,255,255,.17) 0,rgba(255,255,255,.05) 21%,transparent 21.5%,transparent 66%,rgba(255,255,255,.055) 66.5%,rgba(255,255,255,.02) 83%,transparent 83.5%)}
 .al-r{position:absolute;inset:0;border-radius:10px 3px 3px 10px;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(270deg,#000,transparent 40px),color-mix(in srgb,var(--u) 10%,#191b21)}
@@ -118,19 +120,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cv-ra svg{height:14px;fill:var(--rc)}
 .cv-ra{display:flex;align-items:center;gap:7px;font:700 16px/1 var(--font-ui);color:var(--rc)}.cv-ra span{display:flex;gap:5px;font-size:19px;padding:0 4px}
 .cv-s{flex:1;align-self:stretch;min-height:0;display:grid;place-items:center;perspective:1100px;cursor:grab}
-.cv-c{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);transform-style:preserve-3d;-webkit-transform-style:preserve-3d;will-change:transform;font-size:calc(var(--cw)*.05)}
+.cv-c{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);will-change:transform;font-size:calc(var(--cw)*.05)}
 .cv-f{font-size:calc(var(--cw)*.04)}.cv-f .cf{will-change:transform}
-.cv-f,.cv-b{position:absolute;inset:0;border-radius:calc(var(--cw)*.055);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#15100d}
+/* un lato solo alla volta, scelto da cvDraw: su iPhone backface-visibility lasciava trasparire il davanti a specchio */
+.cv-f,.cv-b{position:absolute;inset:0;border-radius:calc(var(--cw)*.055);overflow:hidden;background:#15100d}.cv-b{visibility:hidden}
 .cv-f canvas,.cv-f>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-/* il retro: tinta piena e grana da poster, il logo della famiglia al centro (foto dell'utente, 26/12/2026) */
-.cv-b{transform:rotateY(180deg);background:var(--bg)}
-.cv-b .gr{position:absolute;inset:0;background:url(retro/grana-v1.webp) center/cover;mix-blend-mode:overlay;opacity:.85}
-.cv-b .vg{position:absolute;inset:0;background:radial-gradient(75% 60% at 50% 45%,rgba(255,255,255,.17),transparent 60%),radial-gradient(95% 80% at 50% 48%,transparent 55%,rgba(0,0,0,.5))}
-.cv-b .wb{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#000;stroke-opacity:.3;stroke-width:1.1}
-.cv-b .bo{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 calc(var(--cw)*.026) var(--rc),inset 0 0 0 calc(var(--cw)*.031) rgba(0,0,0,.55)}
-.cv-b .li{position:absolute;inset:calc(var(--cw)*.062);border:1.5px solid rgba(255,255,255,.4);border-radius:calc(var(--cw)*.025)}
-.cv-b .em{position:absolute;inset:0;display:grid;place-items:center}.cv-b .em>img{display:block;filter:drop-shadow(0 calc(var(--cw)*.014) calc(var(--cw)*.02) rgba(0,0,0,.45))}
-.cv-b .em .al-tx{font-size:calc(var(--cw)*.13)!important;text-align:center;padding:0 10%}
+/* il retro è una tela dipinta una volta (tinta, grana da poster, logo della famiglia: foto dell'utente, 26/12/2026) */
+.cv-b canvas{position:absolute;inset:0;width:100%;height:100%}
 .cv-b .sh{position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%);pointer-events:none}
 .cv-fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;border-radius:inherit}
 .cv-a{align-self:stretch;display:grid;gap:10px;justify-items:center;padding:0 12px max(14px,env(safe-area-inset-bottom,0px))}
@@ -211,9 +207,21 @@ function alFam(ci){
   const af = hit(R.rx.aff, N(c.f)); return af != null ? af : (S ? hit(R.rx.tit, N(CARDS.prods[S.pi][1])) : null);
 }
 const AL_WEB = (() => { let s = ''; for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8; s += `M125 175L${(125 + 230 * Math.cos(a)).toFixed(1)} ${(175 + 230 * Math.sin(a)).toFixed(1)}`; } for (let r = 34; r < 230; r += 24) for (let i = 0; i < 16; i++){ const a = i * Math.PI / 8, b = a + Math.PI / 8, m = a + Math.PI / 16, q = r * 0.86; s += `M${(125 + r * Math.cos(a)).toFixed(1)} ${(175 + r * Math.sin(a)).toFixed(1)}Q${(125 + q * Math.cos(m)).toFixed(1)} ${(175 + q * Math.sin(m)).toFixed(1)} ${(125 + r * Math.cos(b)).toFixed(1)} ${(175 + r * Math.sin(b)).toFixed(1)}`; } return s; })();
-function alBack(ci){
-  const f = alFam(ci), F = f && AL.re.f[f], w = AL.wh.get(ci), S = w && AL.B[w[0]].S.find(S => S.L.includes(ci)), wd = F ? Math.min(70, 84 * F[1]) : 0, u = F ? `retro/${f}-v${AL.re.v}.webp` : '';
-  return `<div style="position:absolute;inset:0;--bg:${F ? '#' + F[0] : `color-mix(in srgb,${alCol(CARDS.cards[ci])} 40%,#101116)`};background:var(--bg)">${/^(spider|ragno|miles|gwen|venom|carnage)$/.test(f || '') ? `<svg class="wb" viewBox="0 0 250 350" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="${AL_WEB}"/></svg>` : ''}<div class="gr"></div><div class="vg"></div><div class="li"></div><div class="em">${F ? `<img src="${u}" alt="" draggable="false" style="width:${wd.toFixed(1)}%">` : S ? alLogo(S.pi, 'calc(var(--cw)*.72)', 'calc(var(--cw)*.6)') : ''}</div></div><div class="bo"></div><div class="sh"></div>`;
+const alImg = u => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+async function alBack(ci, cv){ // prima la tinta, subito; poi, quando le immagini ci sono, tutto in un colpo
+  const f = alFam(ci), F = f && AL.re.f[f], w = AL.wh.get(ci), S = w && AL.B[w[0]].S.find(S => S.L.includes(ci)), W = cv.width, H = cv.height, x = cv.getContext('2d'), rc = ['#d6d0c8', '#e4f1fb', '#8ce9ff', '#ef9bff', '#ffdc74'][alTier(ci) - 1];
+  const hx = alCol(CARDS.cards[ci]), mix = [1, 3, 5].map((i, k) => Math.round(parseInt(hx.slice(i, i + 2), 16) * 0.4 + [16, 17, 22][k] * 0.6)), bg = F ? '#' + F[0] : `rgb(${mix})`; cv.dataset.ci = ci;
+  const rr = (d, r) => { x.beginPath(); x.roundRect ? x.roundRect(d, d, W - 2 * d, H - 2 * d, r) : x.rect(d, d, W - 2 * d, H - 2 * d); }, edge = () => { x.lineWidth = W * 0.052; x.strokeStyle = rc; rr(0, W * 0.055); x.stroke(); x.lineWidth = W * 0.005; x.strokeStyle = 'rgba(0,0,0,.55)'; rr(W * 0.0285, W * 0.03); x.stroke(); };
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = bg; x.fillRect(0, 0, W, H); edge();
+  const lg = !F && S ? byId.get(CARDS.prods[S.pi][0]) : null, [gr, em] = await Promise.all([AL.gr || (AL.gr = alImg(`retro/grana-v${AL.re ? AL.re.v : 2}.webp`)), F ? alImg(`retro/${f}-v${AL.re.v}.webp`) : lg && lg.f ? alImg(srcFor(lg.f)) : null]); if (+cv.dataset.ci !== ci || cv.width !== W) return;
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); if (gr){ x.globalCompositeOperation = 'overlay'; x.globalAlpha = 0.85; x.drawImage(gr, 0, 0, W, H); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; } else AL.gr = null;
+  if (/^(spider|ragno|miles|gwen|venom|carnage)$/.test(f || '')){ x.save(); x.scale(W / 250, H / 350); x.lineWidth = 1.1; x.strokeStyle = 'rgba(0,0,0,.3)'; x.stroke(new Path2D(AL_WEB)); x.restore(); }
+  let g = x.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, W * 0.66); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); g = x.createRadialGradient(W / 2, H * 0.48, W * 0.5, W / 2, H * 0.48, W * 1.02); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.lineWidth = W * 0.0045; x.strokeStyle = 'rgba(255,255,255,.4)'; rr(W * 0.064, W * 0.025); x.stroke(); x.imageSmoothingQuality = 'high';
+  if (F && em){ const d = W * Math.min(0.7, 0.84 * F[1]), h = d / F[1]; x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = W * 0.022; x.shadowOffsetY = W * 0.014; x.drawImage(em, (W - d) / 2, (H - h) / 2, d, h); x.restore(); }
+  else if (em){ const b = (AL.lg && AL.lg[lg.f]) || [0, 0, 1, 1, em.naturalWidth / em.naturalHeight], d = Math.min(W * 0.72, W * 0.6 * b[4]), h = d / b[4], nw = em.naturalWidth, nh = em.naturalHeight; x.globalCompositeOperation = 'screen'; x.drawImage(em, b[0] * nw, b[1] * nh, b[2] * nw, b[3] * nh, (W - d) / 2, (H - h) / 2, d, h); x.globalCompositeOperation = 'source-over'; }
+  else if (S){ const t = CARDS.prods[S.pi][1].toUpperCase(), k = Math.min(W * 0.16, W * 0.78 / Math.max(0.1, alW(t))); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${k}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif'}`; x.fillText(t, W / 2, H / 2); }
+  edge();
 }
 function alSt(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), n = AL.pos.get(ci)[1], t = alTier(ci), was = AL.ph.get(ci), nw = AL.ph.has(ci) && ph && was !== ph; AL.ph.set(ci, ph);
@@ -248,8 +256,8 @@ function alFind(){
 
 /* ---- il raccoglitore: misure, pagine, foglio che gira ---- */
 function alSize(){ // il libro prende la misura delle carte, così le tasche sono sempre giuste
-  const r = $('.al-rm', AL.el), W = Math.min(r.clientWidth - 22, 560), H = r.clientHeight - 20; if (!W || H < 100) return; const X = 36 + 9 + 7 + 20, Y = 18 + 14 + 30, iw = Math.floor(Math.min((W - X) / 2, (H - Y) / 3 / 1.4)), ih = Math.floor(iw * 1.4);
-  for (const [k, v] of [['iw', iw], ['ih', ih], ['bw', iw * 2 + X], ['bh', ih * 3 + Y]]) r.style.setProperty('--' + k, v + 'px');
+  const r = $('.al-rm', AL.el), W = Math.min(r.clientWidth - 16, 640), H = r.clientHeight - 20; if (!W || H < 100) return; const X = 30 + 9 + 10 + 18, Y = 16 + 10 + 18, iw = Math.floor(Math.min((W - X) / 3, (H - Y) / 3 / 1.4)), ih = Math.floor(iw * 1.4);
+  for (const [k, v] of [['iw', iw], ['ih', ih], ['bw', iw * 3 + X], ['bh', ih * 3 + Y]]) r.style.setProperty('--' + k, v + 'px');
 }
 const AL_HO = [17, 50, 83];
 function alFace(k){
@@ -271,10 +279,10 @@ function alLift(to){ // to = pagina d'arrivo; x va da 0 (ferma) a 1 (girata)
   alStop(); if (to < 0 || to > AL.b.n || to === AL.at) return null; const cur = $('.al-bk .al-pg', AL.el) || alPg(AL.at), oth = alPg(to), fw = to > AL.at, top = fw ? cur : oth, bot = fw ? oth : cur; for (const x of top.querySelectorAll('.al-r')) x.remove(); top.insertAdjacentHTML('beforeend', '<div class="al-r"></div>'); alLeaves(bot, top);
   const L = AL.leaf = { to, fw, top, bot, x: 0, raf: 0 }; if (!AL.at || !to) $('.al-rg', AL.el).style.opacity = 0; alTurn(L, 0); return L;
 }
-function alTurn(L, x){ L.x = x; const a = L.fw ? x : 1 - x; L.top.style.transform = `rotateY(${(-180 * a).toFixed(2)}deg)`; $('.al-om', L.bot).style.opacity = (0.55 * (1 - a)).toFixed(3); $('.al-om', L.top).style.opacity = (0.3 * Math.sin(Math.PI * Math.min(1, a * 1.2))).toFixed(3); }
+function alTurn(L, x){ L.x = x; const a = L.fw ? x : 1 - x, bk = a > Math.atan2(1700, L.top.clientWidth / 2) / Math.PI; if (L.bk !== bk){ L.bk = bk; L.top.firstElementChild.style.visibility = bk ? 'hidden' : ''; $('.al-r', L.top).style.visibility = bk ? '' : 'hidden'; } L.top.style.transform = `rotateY(${(-180 * a).toFixed(2)}deg)`; $('.al-om', L.bot).style.opacity = (0.55 * (1 - a)).toFixed(3); $('.al-om', L.top).style.opacity = (0.3 * Math.sin(Math.PI * Math.min(1, a * 1.2))).toFixed(3); }
 function alEnd(L, go, hit){
   const x0 = L.x, x1 = go ? 1 : 0, ms = 180 + 380 * Math.abs(x1 - x0), t0 = performance.now();
-  const fin = () => { if (AL.leaf !== L) return; const keep = go === L.fw ? L.bot : L.top; if (go) AL.at = L.to; AL.leaf = null; keep.style.transform = ''; const r = $('.al-r', keep); if (r) r.remove(); $('.al-om', keep).style.opacity = 0; alLeaves(keep); alUi(go ? hit : null); };
+  const fin = () => { if (AL.leaf !== L) return; const keep = go === L.fw ? L.bot : L.top; if (go) AL.at = L.to; AL.leaf = null; keep.style.transform = ''; keep.firstElementChild.style.visibility = ''; const r = $('.al-r', keep); if (r) r.remove(); $('.al-om', keep).style.opacity = 0; alLeaves(keep); alUi(go ? hit : null); };
   const f = n => { const u = clamp((n - t0) / ms, 0, 1), e = 1 - Math.pow(1 - u, 3); alTurn(L, x0 + (x1 - x0) * e); if (u < 1) L.raf = requestAnimationFrame(f); else fin(); }; L.raf = requestAnimationFrame(f);
 }
 function alGo(to, hit){
@@ -396,30 +404,31 @@ function cvDom(){
 }
 let cvSayT = 0;
 function cvSay(t){ const p = $('.cv-a p', CV.el); p.textContent = t; clearTimeout(cvSayT); cvSayT = setTimeout(() => { p.textContent = CV.info; }, 3800); }
-function cvFit(){ const s = $('.cv-s', CV.el), w = Math.floor(Math.min(s.clientWidth * 0.87, (s.clientHeight - 36) / 1.4, 430)); CV.el.style.setProperty('--cw', w + 'px'); if (CV.cv){ const d = Math.min(devicePixelRatio || 1, COARSE ? 2.2 : 2); CV.cv.width = Math.round(w * d); CV.cv.height = Math.round(w * 1.4 * d); } }
+function cvFit(){ const s = $('.cv-s', CV.el), w = Math.floor(Math.min(s.clientWidth * 0.87, (s.clientHeight - 36) / 1.4, 430)); CV.el.style.setProperty('--cw', w + 'px'); if (CV.cv){ const d = Math.min(devicePixelRatio || 1, COARSE ? 2.2 : 2); CV.cv.width = Math.round(w * d); CV.cv.height = Math.round(w * 1.4 * d); }
+  if (CV.bk){ const d = Math.min(devicePixelRatio || 1, 3), W = Math.round(w * d), k = CV.ci + '|' + W; if (CV.bkK !== k){ CV.bkK = k; CV.bk.width = W; CV.bk.height = Math.round(W * 1.4); alBack(CV.ci, CV.bk); } } }
 function cvSet(ci){
   const c = CARDS.cards[ci], ph = alPh(ci), t = alTier(ci), [ui, n] = AL.pos.get(ci), U = AL.U[ui], h = alHead(U), bl = AL.B[AL.wh.get(ci)[0]].L, el = CV.el; CV.ci = ci; CV.tier = t; const hx = alCol(c); CV.rgb = [1, 3, 5].map(i => parseInt(hx.slice(i, i + 2), 16) / 255);
   el.className = 't' + t; el.style.setProperty('--u', hx); $('.cv-ra', el).innerHTML = `${alGem(t)}${AL_RA[t]}`;
   const ap = c.ap || [], deb = ap.reduce((a, x) => !a || CARDS.prods[x[0]][2] < CARDS.prods[a[0]][2] ? x : a, null), P = deb && CARDS.prods[deb[0]];
   const f = $('.cv-f', el); f.innerHTML = `${ph ? `<img src="${esc(srcFor(ph))}" alt="" draggable="false" style="${cropCss(ph)}">` : ''}${alPrint(ci, true)}<div class="cv-fl"></div>`;
-  $('.cv-b', el).innerHTML = alBack(ci); CV.info = [P ? `${P[1]}, ${P[2].slice(0, 4)}` : ''][0] + (c.i ? '\n' + (c.i.length > 44 ? c.i.slice(0, 42).replace(/[\s,;(]+\S*$/, '') + '…' : c.i) : ''); clearTimeout(cvSayT); $('.cv-a p', el).textContent = CV.info;
+  if (!CV.bk){ CV.bk = document.createElement('canvas'); $('.cv-b', el).append(CV.bk); $('.cv-b', el).insertAdjacentHTML('beforeend', '<div class="sh"></div>'); } CV.info = [P ? `${P[1]}, ${P[2].slice(0, 4)}` : ''][0] + (c.i ? '\n' + (c.i.length > 44 ? c.i.slice(0, 42).replace(/[\s,;(]+\S*$/, '') + '…' : c.i) : ''); clearTimeout(cvSayT); $('.cv-a p', el).textContent = CV.info;
   $('[data-cv=pv]', el).disabled = bl[0] === ci; $('[data-cv=nx]', el).disabled = bl[bl.length - 1] === ci; const pb = $('[data-cv=ph]', el), fb = $('[data-cv=fa]', el); pb.hidden = !!ph || readOnly; pb.style.display = pb.hidden ? 'none' : ''; pb.className = 'al-b p'; fb.className = 'al-b' + (pb.hidden ? ' p' : '');
   // la foto diventa materia per lo shader; finché non arriva (o senza WebGL) resta l'immagine normale
-  CV.has = 0; const g = cvGl(), im = $('img', f); if (g){ f.insertBefore(CV.cv, f.children[ph ? 1 : 0]); CV.cv.style.visibility = ph ? 'hidden' : ''; }
+  CV.has = 0; const g = cvGl(), im = $('img', f); if (g){ f.insertBefore(CV.cv, f.children[ph ? 1 : 0]); CV.cv.style.opacity = ph ? 0 : 1; }
   if (g && im){ let src = im; const go = () => { if (CV.ci !== ci || !im.naturalWidth || !im.isConnected) return; if (src === im && /^https?:/.test(im.src) && !im.src.startsWith(location.origin)){ src = new Image(); src.crossOrigin = 'anonymous'; src.onload = go; src.src = im.src + '?c'; return; } try {
     const k = Math.min(1, 1400 / Math.max(src.naturalWidth, src.naturalHeight)), w = Math.max(1, Math.round(src.naturalWidth * k)), hh = Math.max(1, Math.round(src.naturalHeight * k)), q = document.createElement('canvas'); q.width = w; q.height = hh; q.getContext('2d').drawImage(src, 0, 0, w, hh);
     g.bindTexture(g.TEXTURE_2D, CV.tex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, q);
     // stessa inquadratura del fascicolo: object-fit cover, posizione e ingrandimento
-    const [px, py, z] = (doc.photoCrop && doc.photoCrop[ph]) || [50, 50, 1], ra = w / hh / (1 / 1.4), sx = (ra > 1 ? 1 / ra : 1) / z, sy = (ra > 1 ? 1 : ra) / z; CV.uv = [sx, sy, (1 - sx) * px / 100, (1 - sy) * py / 100]; CV.has = 1; CV.cv.style.visibility = '';
-  } catch (e){ console.error(e); CV.cv.style.visibility = 'hidden'; } }; if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go); }
+    const [px, py, z] = (doc.photoCrop && doc.photoCrop[ph]) || [50, 50, 1], ra = w / hh / (1 / 1.4), sx = (ra > 1 ? 1 / ra : 1) / z, sy = (ra > 1 ? 1 : ra) / z; CV.uv = [sx, sy, (1 - sx) * px / 100, (1 - sy) * py / 100]; CV.has = 1; CV.cv.style.opacity = 1;
+  } catch (e){ console.error(e); CV.cv.style.opacity = 0; } }; if (im.complete && im.naturalWidth) go(); else im.addEventListener('load', go); }
   cvFit();
 }
 function cvDraw(){
-  const S = CV, bob = cvCalm() || S.D ? 0 : 1, gx = S.gx + bob * Math.sin(S.t * 0.9) * (S.gyro ? 1 : 5), gy = S.gy + bob * Math.sin(S.t * 0.7 + 1) * (S.gyro ? 0.7 : 3), ry = S.ry + gx, rx = S.rx + gy;
-  $('.cv-c', S.el).style.transform = `translate3d(${S.ox.toFixed(1)}px,${S.oy.toFixed(1)}px,0) scale(${S.sc.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-  let a = ((ry % 360) + 540) % 360 - 180; if (Math.abs(a) > 100) a = 0; const lx = clamp(a / 32, -1.6, 1.6), ly = clamp(-rx / 28, -1.6, 1.6), nm = $('.cv-f .pl', S.el); if (nm) nm.style.transform = `translate3d(${(lx * 4).toFixed(1)}px,${(ly * 3).toFixed(1)}px,0)`;
+  const S = CV, bob = cvCalm() || S.D ? 0 : 1, gx = S.gx + bob * Math.sin(S.t * 0.9) * (S.gyro ? 1 : 5), gy = S.gy + bob * Math.sin(S.t * 0.7 + 1) * (S.gyro ? 0.7 : 3), ry = S.ry + gx, rx = S.rx + gy, a0 = ((ry % 360) + 540) % 360 - 180, bk = Math.abs(a0) > 90; if (S.sd !== bk){ S.sd = bk; $('.cv-f', S.el).style.visibility = bk ? 'hidden' : 'visible'; $('.cv-b', S.el).style.visibility = bk ? 'visible' : 'hidden'; }
+  $('.cv-c', S.el).style.transform = `translate3d(${S.ox.toFixed(1)}px,${S.oy.toFixed(1)}px,0) scale(${S.sc.toFixed(4)}) rotateX(${rx.toFixed(2)}deg) rotateY(${(bk ? ry + 180 : ry).toFixed(2)}deg)`;
+  let a = bk ? 0 : a0; const lx = clamp(a / 32, -1.6, 1.6), ly = clamp(-rx / 28, -1.6, 1.6), nm = $('.cv-f .pl', S.el); if (nm) nm.style.transform = `translate3d(${(lx * 4).toFixed(1)}px,${(ly * 3).toFixed(1)}px,0)`;
   { const sh = $('.cv-b .sh', S.el), b = ((ry + 90) % 180 + 180) % 180 - 90; if (sh) sh.style.transform = `translate3d(${(b * 1.5).toFixed(1)}%,${(rx * 1.2).toFixed(1)}%,0)`; }
-  $('.cv-fl', S.el).style.opacity = (Math.max(0, S.fl - 0.55) * 1.6).toFixed(3); const g = S.gl; if (!g || !S.cv.isConnected || g.isContextLost()) return; const u = S.u;
+  $('.cv-fl', S.el).style.opacity = (Math.max(0, S.fl - 0.55) * 1.6).toFixed(3); const g = S.gl; if (!g || bk || !S.cv.isConnected || g.isContextLost()) return; const u = S.u;
   g.viewport(0, 0, S.cv.width, S.cv.height); g.uniform4fv(u.K, S.uv); g.uniform2f(u.L, lx, ly); g.uniform2f(u.R, S.cv.width, S.cv.height); g.uniform1f(u.T, S.t); g.uniform1f(u.H, S.has); g.uniform1f(u.Q, S.tier); g.uniform1f(u.F, S.fl > 0 ? 1 - S.fl : 0); g.uniform3fv(u.C, S.rgb); g.drawArrays(g.TRIANGLES, 0, 3);
 }
 function cvTick(n){

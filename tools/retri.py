@@ -4,7 +4,7 @@
    Cache-first: cambiando un'immagine alzare V. Le regole (chi prende quale logo) stanno in data/retri.json e si scrivono qui sotto."""
 import json, os, sys, cv2, numpy as np
 from PIL import Image
-V = 1; S = 560; src = sys.argv[1]; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+V = 2; S = 880; src = sys.argv[1]; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 G = {k: cv2.cvtColor(np.array(Image.open(f'{src}/{f}').convert('RGB')), cv2.COLOR_RGB2GRAY) for k, f in dict(B='B.webp', C='C.webp', D='D.webp', F='F.webp', P='P.jpg').items()}
 c = lambda x, y: ('C', x * 100 + 6, y * 100 + 6, 88, 88)
 # chiave: (dove sta, tinta, colore del segno, colore dentro, colore dei particolari piccoli)
@@ -41,7 +41,7 @@ for k, (r, bg, ink, fill, small) in L.items():
     th = 62 if g == 'P' else 128; m = np.clip((th - big) / (14 if f > 3 else 34) + 0.5, 0, 1)
     hard = (m > 0.5).astype('u1'); n, lb, st, _ = cv2.connectedComponentsWithStats(hard)
     for i in range(1, n):
-        if st[i][4] < (500 if g == 'P' else 14): m[lb == i] = 0; hard[lb == i] = 0
+        if st[i][4] < (1200 if g == 'P' else 34): m[lb == i] = 0; hard[lb == i] = 0
     pad = np.pad(hard, 1); ff = pad.copy(); cv2.floodFill(ff, None, (0, 0), 2, flags=4); inn = ((ff[1:-1, 1:-1] == 0)).astype('u1')
     if k in DISCO:
         ys, xs = np.nonzero(hard); q = (xs.max() + xs.min()) / 2, ys.max() - (xs.max() - xs.min()) / 2, (xs.max() - xs.min()) / 2 - 3; yy, xx = np.mgrid[:m.shape[0], :m.shape[1]]; inn = (((xx - q[0]) ** 2 + (yy - q[1]) ** 2 < q[2] ** 2) & (hard == 0)).astype('u1') | inn
@@ -49,15 +49,15 @@ for k, (r, bg, ink, fill, small) in L.items():
     F = np.zeros((*m.shape, 3)) + rgb(fill); tot = inn.sum() or 1
     if small:
         for i in range(1, n):
-            if st[i][4] < tot * 0.09: F[cv2.dilate((lb == i).astype('u1'), np.ones((5, 5))) > 0] = rgb(small)
+            if st[i][4] < tot * 0.09: F[cv2.dilate((lb == i).astype('u1'), np.ones((7, 7))) > 0] = rgb(small)
     fa = cv2.dilate(inn, np.ones((3, 3))).astype(float); al = np.maximum(m, fa); out = F * (1 - m[..., None]) + col * m[..., None]; out[fa == 0] = rgb(ink)
     im = Image.fromarray(np.dstack([out, al * 255]).round().clip(0, 255).astype('u1'), 'RGBA'); im = im.crop(im.getbbox()); im.save(f'retro/{k}-v{V}.webp', quality=88, method=6); L[k] = [bg, round(im.width / im.height, 3)]
 # la grana dei poster: macchie e graffi in grigio, da stendere sopra la tinta
-rs = np.random.default_rng(616); T = np.zeros((560, 400), 'f4')
-for s, q in ((70, 1.0), (26, .8), (9, .55), (2.2, .4)): n = cv2.GaussianBlur(rs.normal(size=T.shape).astype('f4'), (0, 0), s); T += n / n.std() * q
+rs = np.random.default_rng(616); T = np.zeros((1120, 800), 'f4')
+for s, q in ((140, 1.0), (52, .8), (18, .55), (4, .35), (1.2, .22)): n = cv2.GaussianBlur(rs.normal(size=T.shape).astype('f4'), (0, 0), s); T += n / n.std() * q
 T = 128 + T * 24
 for _ in range(70):
-    x, y, t, l = rs.uniform(0, 400), rs.uniform(0, 560), rs.normal(1.5, .5), rs.uniform(10, 90); cv2.line(T, (int(x), int(y)), (int(x + l * np.cos(t)), int(y + l * np.sin(t))), float(rs.choice([60, 205])), 1, cv2.LINE_AA)
+    x, y, t, l = rs.uniform(0, 800), rs.uniform(0, 1120), rs.normal(1.5, .5), rs.uniform(20, 180); cv2.line(T, (int(x), int(y)), (int(x + l * np.cos(t)), int(y + l * np.sin(t))), float(rs.choice([60, 205])), 1, cv2.LINE_AA)
 Image.fromarray(T.clip(0, 255).astype('u1')).save(f'retro/grana-v{V}.webp', quality=70, method=6)
 # chi prende quale logo: prima l'alias (o il nome), poi l'affiliazione, poi il titolo del debutto; altrimenti il logo del suo titolo
 NOME = [
