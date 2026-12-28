@@ -42,6 +42,7 @@ App personale (PWA installata sull'iPhone dell'utente; icona: il logo Marvel man
 - Linea 616: 100 tra un logo e l'altro, sempre; l'unico spazio più largo (183) è il 2009, senza uscite MCU. Un titolo nuovo su un altro ramo va alla x della sua data di uscita, tra i due titoli del 616 che la precedono e la seguono, dalla parte giusta della scritta dell'anno; non deve aprire buchi nella 616.
 
 - Loghi dei titoli nei fascicoli, nella ricerca e negli elenchi (26/12/2026, l'utente li vedeva male): `previewHtml` usa i ritagli nitidi `loghi/<impronta>.webp` (sesto valore in `data/loghi.json`, `LOGHI` in index.html), fatti da `tools/loghi.py` dentro `pubblica.py`; se manca il ritaglio (logo appena cambiato, senza rete) torna la miniatura di `th/` (`logoMiss`). Foto con altro oltre al logo: `ZONA` in `tools/loghi.py`.
+- Foto dei personaggi fuori dall'album (28/12/2026): fascicoli, ricerca, elenchi, tondi delle relazioni usano lo stesso `data/volti.json` (`VOLTI`, `faceXY(f, a)`, `cropCss(f, a)`, `a` = larghezza/altezza del riquadro): testa mai tagliata, nessun ingrandimento; `doc.photoCrop` vince.
 
 ## Doomsday (dicembre 2026)
 Le proposte e le scelte dell'utente stanno nell'artifact «Migliorie a tema Doomsday» (`1f3f6e53-a245-4df1-947a-f732d48e7b85`, raccolta `scelte`): 38 scelte il 17/12/2026.

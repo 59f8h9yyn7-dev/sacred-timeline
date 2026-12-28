@@ -1969,7 +1969,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '100'; // same number as VERSION in sw.js and the files in app/
+const APPV = '101'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4615,7 +4615,7 @@ document.addEventListener('pointerdown', e => {
 let CARDS = null, BASE = null, cardsLoading = null, cardStack = [], cardView = null, cardOpen = -1, cardReturn = null, hoverBox = null, cardTapT = 0;
 function loadCards(){
   if (CARDS || cardsLoading) return cardsLoading;
-  cardsLoading = Promise.all([fetchJson('data/cards.json'), fetchJson('data/loghi.json', undefined, 1).then(l => { LOGHI = l; }).catch(() => {})]).then(([d]) => {
+  cardsLoading = Promise.all([fetchJson('data/cards.json'), fetchJson('data/loghi.json', undefined, 1).then(l => { LOGHI = l; }).catch(() => {}), fetchJson('data/volti.json', undefined, 1).then(v => { VOLTI = v; }).catch(() => {})]).then(([d]) => {
     const byText = new Map();
     for (const row of Object.values(d.idx)) for (const e of row){ if (!e) continue; const o = byText.get(e[0]); byText.set(e[0], o == null || o === e[1] ? e[1] : -1); }
     d.byText = byText; BASE = d; prepBase(); rebuildCards(); return CARDS;
@@ -4919,7 +4919,7 @@ function cardHtml(ci){
     h += `<section class="cd-sec" id="cdVar">${H('Varianti note', rows.length + ' versioni')}<p class="cd-legend" style="margin:0 0 8px">Stesso nome, soggetti diversi: ogni riga è una versione distinta, con il suo universo di competenza.</p><table class="cd-vt"><thead><tr><th>Versione</th><th>Universo</th><th>Interprete</th><th>Stato</th></tr></thead><tbody>`;
     for (const o of rows){
       const x = CARDS.cards[o], ph = doc.cardPhotos && doc.cardPhotos[x.id], me = o === ci, st = stampOf(x.s);
-      h += `<tr class="${me ? 'me' : 'go'}"${me ? '' : ` data-c="card" data-i="${o}"`}><td><div class="vn"><span class="vm">${esc(initials(x.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span>${me ? `<strong>${esc(x.n)}</strong>` : `<button data-c="card" data-i="${o}"><strong>${esc(x.n)}</strong></button>`}${x.a ? `<small>${esc(x.a)}</small>` : ''}${me ? '<span class="me-t">▲ questo fascicolo</span>' : ''}</span></div></td>`;
+      h += `<tr class="${me ? 'me' : 'go'}"${me ? '' : ` data-c="card" data-i="${o}"`}><td><div class="vn"><span class="vm">${esc(initials(x.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph)}" onerror="this.remove()">` : ''}</span><span>${me ? `<strong>${esc(x.n)}</strong>` : `<button data-c="card" data-i="${o}"><strong>${esc(x.n)}</strong></button>`}${x.a ? `<small>${esc(x.a)}</small>` : ''}${me ? '<span class="me-t">▲ questo fascicolo</span>' : ''}</span></div></td>`;
       h += `<td><span class="vk" style="--fold:${({ sl: '#c8933a', wi: '#9a86cf', zb: '#98b452', mv: '#5ea9c1', ex: '#c96a76', dm: '#5aa985', tva: '#d0773a' })[x.k || 'sl']}"></span><span class="vu">${esc(x.us || x.u || '—')}</span>${x.v ? `<small class="vd">${esc(x.v)}</small>` : ''}${x.i ? `<small class="vi">${esc(x.i)}</small>` : ''}</td><td>${esc(x.i || '—')}</td><td>${esc(st ? st.t : (x.s || '—'))}</td></tr>`;
     }
     h += `</tbody></table></section>`;
@@ -5314,7 +5314,7 @@ function linkSearch(v, raw){
   }
   const sel = v.pick;
   box.innerHTML = qn.length < 2 ? '<p class="cf-h" style="padding:10px">Scrivi almeno due lettere.</p>' : !out.length ? '<p class="cf-h" style="padding:10px">Nessun fascicolo con questo nome. Usa «Nuovo fascicolo».</p>' :
-    out.slice(0, 40).map(i => { const c = CARDS.cards[i], ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<button type="button" data-c="cfpick" data-i="${i}" class="${i === sel ? 'on' : ''}"><span class="vm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="tx"><b>${esc(c.n)}</b>${c.a ? `<small>${esc(c.a)}</small>` : ''}<small class="u">${esc(c.us || c.u || '')}</small></span><span class="nap">${(c.ap || []).length} tit.</span></button>`; }).join('') + (out.length > 40 ? `<p class="cf-h" style="padding:8px 10px">Altri ${out.length - 40}: affina la ricerca.</p>` : '');
+    out.slice(0, 40).map(i => { const c = CARDS.cards[i], ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<button type="button" data-c="cfpick" data-i="${i}" class="${i === sel ? 'on' : ''}"><span class="vm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph)}" onerror="this.remove()">` : ''}</span><span class="tx"><b>${esc(c.n)}</b>${c.a ? `<small>${esc(c.a)}</small>` : ''}<small class="u">${esc(c.us || c.u || '')}</small></span><span class="nap">${(c.ap || []).length} tit.</span></button>`; }).join('') + (out.length > 40 ? `<p class="cf-h" style="padding:8px 10px">Altri ${out.length - 40}: affina la ricerca.</p>` : '');
 }
 function pickCard(v, i){
   v.pick = i;
@@ -5430,7 +5430,7 @@ function rosterHtml(v){
     const ph = c && doc.cardPhotos && doc.cardPhotos[c.id];
     // H06: a name with no card may match a card that already exists
     const sg = !c && canEdit ? suggestCard(t, uni) : null; if (sg != null) nsug++;
-    rows += `<li class="ro-li" data-i="${i}">${canEdit ? `<span class="ro-drag" data-i="${i}" tabindex="0" role="button" aria-label="Sposta ${esc(t)} su o giù (frecce)" title="Trascina per riordinare"><svg class="i"><use href="#i-grip"/></svg></span>` : ''}<button data-c="${c ? 'rocard' : 'romake'}" data-i="${i}"><span class="vm">${esc(initials(c ? c.n : splitLine(t).n || t))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="tx"><b>${esc(t)}</b>${c ? `<small>${esc(c.us || c.u || '')}${c.ed ? ' · integrato a mano' : ''}</small>` : '<small class="no">nessun fascicolo</small>'}</span><span class="ro-s ${c ? 'ok' : 'no'}">${c ? 'Apri' : 'Crea'}</span></button>${canEdit ? `<button class="ro-mv" data-c="romove" data-i="${i}" aria-label="Sposta ${esc(t)} in un altro titolo" title="Sposta in un altro titolo"><svg class="i"><use href="#i-swap"/></svg></button>` : ''}`;
+    rows += `<li class="ro-li" data-i="${i}">${canEdit ? `<span class="ro-drag" data-i="${i}" tabindex="0" role="button" aria-label="Sposta ${esc(t)} su o giù (frecce)" title="Trascina per riordinare"><svg class="i"><use href="#i-grip"/></svg></span>` : ''}<button data-c="${c ? 'rocard' : 'romake'}" data-i="${i}"><span class="vm">${esc(initials(c ? c.n : splitLine(t).n || t))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph)}" onerror="this.remove()">` : ''}</span><span class="tx"><b>${esc(t)}</b>${c ? `<small>${esc(c.us || c.u || '')}${c.ed ? ' · integrato a mano' : ''}</small>` : '<small class="no">nessun fascicolo</small>'}</span><span class="ro-s ${c ? 'ok' : 'no'}">${c ? 'Apri' : 'Crea'}</span></button>${canEdit ? `<button class="ro-mv" data-c="romove" data-i="${i}" aria-label="Sposta ${esc(t)} in un altro titolo" title="Sposta in un altro titolo"><svg class="i"><use href="#i-swap"/></svg></button>` : ''}`;
     if (sg != null){ const s = CARDS.cards[sg]; rows += `<label class="ro-sug"><input type="checkbox" data-sug="${i}" data-ci="${sg}" checked><span>Collega a <b>${esc(s.n)}</b>${s.a ? ` · ${esc(s.a)}` : ''} <small>${esc(s.us || s.u || '')} · ${(s.ap || []).length} tit.</small></span></label>`; }
     rows += `</li>`;
   });
@@ -6488,7 +6488,7 @@ function openTitle(pi, fresh){
   openView({ t: 'title', pi, k: U ? U.k : 'sl' }, fresh);
 }
 const fmtDate = d => d && d < '9999' ? +d.slice(8, 10) + ' ' + ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'][+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : 'data da annunciare';
-const vmHtml = c => { const ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<span class="vm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`; };
+const vmHtml = c => { const ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<span class="vm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph)}" onerror="this.remove()">` : ''}</span>`; };
 // everyone on the lists of a title, with how they are there
 function titleCast(pi){
   const lists = (META.prodLists[pi] && META.prodLists[pi].length ? META.prodLists[pi] : Object.keys(CARDS.idx).filter(t => prodFor(t) === pi));
@@ -6724,7 +6724,7 @@ function relGraph(c, ci){
   const idx = new Map(nodes.map((nd, i) => [nd.r[1], i]));
   for (const nd of nodes){ const o = CARDS.cards[nd.r[1]]; for (const r of o.rl || []){ const j = idx.get(r[1]); if (j == null || nodes[j] === nd || r[1] < nd.r[1]) continue; s += `<line class="rl-x" x1="${nd.x.toFixed(1)}" y1="${nd.y.toFixed(1)}" x2="${nodes[j].x.toFixed(1)}" y2="${nodes[j].y.toFixed(1)}"/>`; } }
   for (const nd of nodes) s += `<line class="rl-e ${nd.r[0]}" x1="${cx}" y1="${cy}" x2="${nd.x.toFixed(1)}" y2="${nd.y.toFixed(1)}" stroke="${COL[nd.r[0]]}"/>`;
-  const face = (o, rad, clip) => { const ph = doc.cardPhotos && doc.cardPhotos[o.id]; return `<text class="rl-in" y="${rad > 20 ? 6 : 4}" text-anchor="middle">${esc(initials(o.n))}</text>` + (ph ? `<image href="${esc(thumbSrc(ph))}" x="${-rad}" y="${-rad}" width="${rad * 2}" height="${rad * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : ''); };
+  const face = (o, rad, clip) => { const ph = doc.cardPhotos && doc.cardPhotos[o.id], q = ph && faceXY(ph, 1), W = rad * 2 * (q ? Math.max(1, q[2]) : 1), H = rad * 2 * (q ? Math.max(1, 1 / q[2]) : 1), X = -rad - (W - rad * 2) * (q ? q[0] : 0), Y = -rad - (H - rad * 2) * (q ? q[1] : 0); return `<text class="rl-in" y="${rad > 20 ? 6 : 4}" text-anchor="middle">${esc(initials(o.n))}</text>` + (ph ? `<image href="${esc(thumbSrc(ph))}" x="${X}" y="${Y}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>` : ''); };
   const short = t => { const w = t.replace(/\s*\([^)]*\)/g, '').replace(/"[^"]*"\s*/g, '').split(' '); const x = w.length > 2 ? w[0] + ' ' + w[w.length - 1] : w.join(' '); return x.length > 16 ? x.slice(0, 15) + '…' : x; };
   for (const nd of nodes){
     const o = CARDS.cards[nd.r[1]], below = nd.y >= cy - 4;
@@ -6817,7 +6817,7 @@ function cmpHtml(v){
   const first = c => { const a = (c.ap || []).find(x => isFullTy(x[3])) || (c.ap || [])[0]; return a ? CARDS.prods[a[0]][1] + ' (' + CARDS.prods[a[0]][2].slice(0, 4) + ')' : '—'; };
   const last = c => { const t = todayIso(), xs = (c.ap || []).filter(x => isFullTy(x[3]) && CARDS.prods[x[0]][2] <= t); const a = xs[xs.length - 1]; return a ? CARDS.prods[a[0]][1] + ' (' + CARDS.prods[a[0]][2].slice(0, 4) + ')' : '—'; };
   const rows = [['Universo', c => c.u || '—'], ['Interprete', c => c.i || '—'], ['Specie', c => c.sp || '—'], ['Origine', c => c.or || '—'], ['Stato', c => c.s || '—'], ['Debutto', first], ['Ultima presenza', last], ['Apparizioni', c => String((c.ap || []).length)], ['Affiliazioni', c => c.f || '—'], ['Poteri', c => c.p || '—'], ['Debutto a fumetti', c => c.fu || '—']];
-  const col = (c, i) => { const ph = doc.cardPhotos && doc.cardPhotos[c.id], st = stampOf(c.s, c); return `<div class="cmp-h"><div class="cd-ph${ph ? ' has' : ''}"><div class="shot">${ph ? `<img src="${esc(srcFor(ph))}" alt="">` : `<div class="cd-mono"><b>${esc(initials(c.n))}</b><svg viewBox="0 0 60 64"><use href="#i-person"/></svg></div>`}</div>${st ? `<span class="cd-stamp ${st.cls}">${esc(st.t)}</span>` : ''}</div><h2 class="cd-nm">${esc(c.n)}</h2>${c.a ? `<p class="cd-aka">alias <b>${esc(c.a)}</b></p>` : ''}${c.v ? `<p class="cd-v">${esc(c.v)}</p>` : ''}<button class="cf-b" data-c="card" data-i="${i}">Apri il fascicolo</button></div>`; };
+  const col = (c, i) => { const ph = doc.cardPhotos && doc.cardPhotos[c.id], st = stampOf(c.s, c); return `<div class="cmp-h"><div class="cd-ph${ph ? ' has' : ''}"><div class="shot">${ph ? `<img src="${esc(srcFor(ph))}" alt="" style="${cropCss(ph)}">` : `<div class="cd-mono"><b>${esc(initials(c.n))}</b><svg viewBox="0 0 60 64"><use href="#i-person"/></svg></div>`}</div>${st ? `<span class="cd-stamp ${st.cls}">${esc(st.t)}</span>` : ''}</div><h2 class="cd-nm">${esc(c.n)}</h2>${c.a ? `<p class="cd-aka">alias <b>${esc(c.a)}</b></p>` : ''}${c.v ? `<p class="cd-v">${esc(c.v)}</p>` : ''}<button class="cf-b" data-c="card" data-i="${i}">Apri il fascicolo</button></div>`; };
   let h = bandHtml('Confronto tra versioni', 'RIF. ' + caseNo(A, v.a) + ' · ' + caseNo(B, v.b));
   h += `<div class="cd-scroll"><article class="cd-page cmp">`;
   h += `<div class="cd-lh">${SEAL}<div class="cd-org"><b>T.V.A.<span class="x"> · Archivio</span></b><span>Confronto tra varianti</span></div><button class="cf-b" data-c="cmpswap" title="Scambia le colonne"><svg class="i"><use href="#i-swap"/></svg>Scambia</button></div>`;
@@ -6913,8 +6913,18 @@ document.querySelector('svg symbol').parentNode.insertAdjacentHTML('beforeend',
   '<symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 3v15h15M3 6h15v15"/></symbol>' +
   '<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>');
 const galleryOf = id => { const main = doc.cardPhotos && doc.cardPhotos[id], extra = (doc.cardGallery && doc.cardGallery[id]) || []; return [main, ...extra].filter(Boolean); };
-function cropCss(f){
-  const c = doc.photoCrop && doc.photoCrop[f]; if (!c) return '';
+// la testa mai tagliata: dove sta la foto in un riquadro largo `a` volte l'altezza (data/volti.json, o ciò che ha visto il telefono); niente ingrandimenti
+var VOLTI = null;
+function faceAt(f){
+  let v = VOLTI && VOLTI[f]; if (!v){ try { v = (JSON.parse(store.get('stl-volti-v1')) || {})[f]; } catch {} } return v && v[2] ? v : null;
+}
+function faceXY(f, a){
+  const v = faceAt(f); if (!v) return null;
+  const [cx, cy, s, r] = v, w = Math.min(1, a / r), h = Math.min(1, r / a);
+  return [w < 0.999 ? clamp((cx - w / 2) / (1 - w), 0, 1) : 0.5, h < 0.999 ? clamp(Math.min((1 - h) / 2, cy - 0.95 * s - 0.05 * h) / (1 - h), 0, 1) : 0.5, r];
+}
+function cropCss(f, a = 0.77){
+  const c = doc.photoCrop && doc.photoCrop[f]; if (!c){ const p = faceXY(f, a); return p ? `object-position:${(p[0] * 100).toFixed(1)}% ${(p[1] * 100).toFixed(1)}%` : ''; }
   return `object-position:${c[0]}% ${c[1]}%;transform:scale(${c[2]});transform-origin:${c[0]}% ${c[1]}%`;
 }
 HOOK.card.push((v, el) => {
@@ -7103,7 +7113,7 @@ function voidHtml(){
   h += `<div class="cd-scroll"><article class="cd-page void"><header class="vd-h"><svg class="vd-glass" viewBox="0 0 40 56" aria-hidden="true"><path d="M8 4h24M8 52h24M11 5c0 11 9 14 9 23s-9 12-9 23M29 5c0 11-9 14-9 23s9 12 9 23" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><div><b>Il Vuoto</b><span>Dove la TVA getta le varianti potate dalla Sacra Linea. Alcune ne sono uscite, molte no.</span></div></header><ol class="vd-grid">`;
   for (const ci of list){
     const c = CARDS.cards[ci], ph = doc.cardPhotos && doc.cardPhotos[c.id], st = stampOf(c.s, c);
-    h += `<li><button data-c="card" data-i="${ci}"><span class="vd-ph"><b>${esc(initials(c.n))}</b>${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span class="vd-n">${esc(c.n)}</span>${c.a ? `<span class="vd-a">${esc(c.a)}</span>` : ''}<span class="vd-s${st && st.cls === 'dead' ? ' dead' : ''}">${esc(c.s || 'Sorte ignota')}</span><span class="vd-u">${esc(c.us || c.u || '')}</span></button></li>`;
+    h += `<li><button data-c="card" data-i="${ci}"><span class="vd-ph"><b>${esc(initials(c.n))}</b>${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph, 1)}" onerror="this.remove()">` : ''}</span><span class="vd-n">${esc(c.n)}</span>${c.a ? `<span class="vd-a">${esc(c.a)}</span>` : ''}<span class="vd-s${st && st.cls === 'dead' ? ' dead' : ''}">${esc(c.s || 'Sorte ignota')}</span><span class="vd-u">${esc(c.us || c.u || '')}</span></button></li>`;
   }
   return h + `</ol><p class="vd-f">Archivio delle potature · registro aggiornato al ${esc(fmtDate(todayIso()))}</p></article></div>`;
 }
@@ -7242,7 +7252,7 @@ function titleSearch(Q){
   });
   return out.sort((a, b) => CARDS.prods[a.pi][2].localeCompare(CARDS.prods[b.pi][2]));
 }
-const vmS = c => { const ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<span class="svm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`; };
+const vmS = c => { const ph = doc.cardPhotos && doc.cardPhotos[c.id]; return `<span class="svm">${esc(initials(c.n))}${ph ? `<img src="${esc(thumbSrc(ph))}" alt="" loading="lazy" style="${cropCss(ph)}" onerror="this.remove()">` : ''}</span>`; };
 let scMore = false;
 function searchRun(){
   const raw0 = q.value.trim();
