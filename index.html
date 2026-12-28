@@ -116,6 +116,30 @@
     await postaPut(files); if (mt) await casaPut(mt, baseSha); try { localStorage.setItem('stl-qui', '1'); } catch (e) {}
     for (var p in files) if (p.indexOf('img/') === 0 && files[p]) try { var b = files[p] instanceof Blob ? files[p] : new Blob([files[p].content], { type: files[p].contentType }); await (await caches.open('run')).put(new Request(new URL(p, location.href).href), new Response(b, { headers: { 'Content-Type': b.type || 'image/jpeg' } })); } catch (e2) {}
   }
+  // the map changed on both sides: what was done on the phone goes on top of what is on GitHub, piece by piece (b = where both started, m = phone, t = GitHub)
+  function same(a, b){ return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function plain(x){ return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function byId(l){ return Array.isArray(l) && l.every(function(x){ return x && x.id != null; }); }
+  function mix(b, m, t){
+    if (same(m, b) || same(m, t)) return t; if (same(t, b)) return m; if (m === undefined) return t; if (t === undefined) return m;
+    if (plain(m) && plain(t)){ var o = {}, B = plain(b) ? b : {}; Object.keys(t).concat(Object.keys(m)).forEach(function(k){ if (k in o) return; var v = mix(B[k], m[k], t[k]); if (v !== undefined) o[k] = v; }); return o; }
+    if (byId(m) && byId(t) && byId(b)){
+      var ix = function(l){ var x = new Map(); l.forEach(function(i){ x.set(i.id, i); }); return x; }, Bm = ix(b), Mm = ix(m), Tm = ix(t), out = [];
+      t.forEach(function(i){ var v = mix(Bm.get(i.id), Mm.get(i.id), i); if (v !== undefined && !(Bm.has(i.id) && !Mm.has(i.id) && same(Bm.get(i.id), i))) out.push(v); });
+      m.forEach(function(i){ if (!Tm.has(i.id) && !(Bm.has(i.id) && same(Bm.get(i.id), i))) out.push(i); }); return out;
+    }
+    return m;
+  }
+  function mixMap(b, m, t){
+    var o;
+    if (b){ o = mix(b, m, t); o.atlas = t.atlas; o.backups = t.backups; }
+    else { o = Object.assign({}, t); ['cardPhotos', 'cardGallery', 'photoCrop', 'thumbs'].forEach(function(k){ if (m[k]) o[k] = Object.assign({}, t[k], m[k]); }); } // where they started is unknown: only the photos, which nobody but the user touches
+    o.rev = Math.max(m.rev || 0, t.rev || 0) + 1; o.saved = new Date().toISOString(); return o;
+  }
+  window.stlMix = mixMap;
+  // whole copies of what was on the phone, kept even after the join (the last 5)
+  async function keepCopy(t){ var c = await caches.open('salvati'); await c.put(new URL('stl-salvati/' + Date.now() + '.json', location.href).href, new Response(t, { headers: JS })); var ks = await c.keys(); for (var i = 0; i < ks.length - 5; i++) await c.delete(ks[i]); }
+  window.stlKeep = keepCopy;
   async function loadMap(){
     var t, sha;
     try {
@@ -131,8 +155,13 @@
       var c = await casaGet(), mt = await mine.text();
       if (mt === t){ await postaDel(Object.keys(po)); casaPut(t, sha); return new Response(t, { status: 200, headers: JS }); } // it had already arrived
       if (c && c.sha === sha){ setTimeout(flush, 9000); return new Response(mt, { status: 200, headers: JS }); } // nobody touched it since: the one on the phone is the newest
-      // it changed elsewhere while this phone was without network: the page asks which one to keep
-      try { if (!sessionStorage.getItem('stl-pending-v1')) sessionStorage.setItem('stl-pending-v1', mt); } catch (e) {} await postaDel(Object.keys(po).filter(function(p){ return p.indexOf('img/') !== 0; })); note('posta-diversa');
+      // it changed elsewhere in the meantime: the two are joined, and nothing leaves «posta» until GitHub has it
+      try {
+        var bt = null; if (c && c.sha && c.sha !== '?') try { var br = await gh('/git/blobs/' + c.sha, { raw: true }); if (br.ok) bt = JSON.parse(await br.text()); } catch (e) {}
+        try { await keepCopy(mt); } catch (e) {} var jt = JSON.stringify(mixMap(bt, JSON.parse(mt), JSON.parse(t)));
+        await postaPut({ 'data/map.json': new Blob([jt], { type: 'application/json' }) }); await casaPut(jt, sha); note('posta-unita', bt ? 'base' : 'foto'); setTimeout(flush, 9000);
+        return new Response(jt, { status: 200, headers: JS });
+      } catch (e){ note('posta-non-unita', String(e && e.message || e).slice(0, 40)); return new Response(mt, { status: 200, headers: JS }); }
     }
     casaPut(t, sha); return new Response(t, { status: 200, headers: JS });
   }
@@ -1969,7 +1998,7 @@ window.TEMA = (() => {
 
 <script>
 'use strict';
-const APPV = '101'; // same number as VERSION in sw.js and the files in app/
+const APPV = '102'; // same number as VERSION in sw.js and the files in app/
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5517,6 +5546,19 @@ function updateMenu(){
   $('#mExport').disabled = !dl;
   $('#mNote').textContent = canSave && window.stlKey && stlKey() !== 'ok' ? 'Foto e modifiche restano su questo telefono finché non rinnovi la chiave di GitHub.' : canSave ? 'La mappa si salva da sola mentre lavori in modalità Modifica.' : 'In questa vista il salvataggio automatico non è disponibile.';
 }
+
+// photos still on this phone that no card has any more (saves lost before v102): they are offered again, one after the other
+async function lostPhotos(){
+  const have = new Set(Object.values(doc.cardPhotos || {})), out = new Map(); for (const l of Object.values(doc.cardGallery || {})) for (const f of l || []) have.add(f);
+  const skip = new Set((() => { try { return JSON.parse(store.get('stl-ritrovate-no-v1')) || []; } catch { return []; } })()), at = f => parseInt(f.slice(5, 13), 36), ok = f => /^card-[0-9a-z]{12}\.\w+$/.test(f) && at(f) > 1794787200000 && !have.has(f) && !skip.has(f); // from 16 November 2026: the ones before had all arrived
+  try { const o = await stlPosta(); for (const p in o){ const f = p.slice(4); if (p.startsWith('img/') && o[p] && ok(f)) out.set(f, o[p]); } } catch {}
+  try { const c = await caches.open('run'); for (const k of await c.keys()){ const f = decodeURIComponent(k.url.split('/').pop().split('?')[0]); if (/\/img\//.test(k.url) && ok(f) && !out.has(f)){ const m = await c.match(k); if (m && m.ok) out.set(f, await m.blob()); } } } catch {}
+  return [...out].sort((a, b) => at(a[0]) - at(b[0])).map(([n, b]) => { b.nome = n; return b; });
+}
+async function lostOpen(){ const L = await lostPhotos(); if (!L.length){ toast('Nessuna foto da rimettere'); return; } await needApp('album'); await alOpen(); alBulk(null, L); }
+HOOK.boot.push(() => setTimeout(async () => { const n = (await lostPhotos()).length; if (n) showBanner(n === 1 ? 'Ho ritrovato una foto rimasta su questo telefono, senza più la sua carta.' : `Ho ritrovato ${n} foto rimaste su questo telefono, senza più la loro carta.`, [['Rimettile a posto', () => lostOpen()], ['Più tardi', null]]); }, 5000));
+// saving that does not work is said at every opening, not only once
+HOOK.boot.push(() => setTimeout(async () => { try { await stlPosta(); } catch {} if (window.stlKey && stlKey() !== 'ok') setStatus(window.__posta ? 'saved' : 'local', 'Non collegato: resta solo sul telefono'); }, 7000));
 
 /* ---- export / import ---- */
 $('#moreBtn').addEventListener('click', () => { $('#menu').hidden = !$('#menu').hidden; $('#help').hidden = true; });
@@ -10673,7 +10715,11 @@ async function boot(){
   if (st){
     try {
       const pd = JSON.parse(st);
-      if (pd && Array.isArray(pd.items)) showBanner('Ci sono modifiche che non avevo finito di salvare.', [['Ripristina', () => { replaceDoc(pd, 'Modifiche ripristinate'); store.sdel(STASH); }], ['Scarta', () => store.sdel(STASH)]]);
+      if (pd && Array.isArray(pd.items)){ // the photos come back by themselves; the whole copy stays in «salvati»
+        if (window.stlKeep) stlKeep(st).catch(() => {}); let n = 0;
+        for (const k of ['cardPhotos', 'cardGallery', 'photoCrop', 'thumbs']) for (const i in pd[k] || {}) if (!doc[k] || doc[k][i] === undefined){ (doc[k] || (doc[k] = {}))[i] = pd[k][i]; n++; }
+        store.sdel(STASH); if (n) setTimeout(() => { markDirty(); refreshCard(); toast('Foto non ancora salvate: rimesse al loro posto'); }, 3000);
+      }
     } catch { store.sdel(STASH); }
   }
   onboarding();

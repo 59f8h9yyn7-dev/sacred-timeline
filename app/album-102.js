@@ -520,8 +520,8 @@ function alParty(R){
 }
 /* ---- foto in serie: si scelgono tutte insieme, poi una alla volta si dice di chi sono ---- */
 const alPick = (multi, fn) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = multi; i.hidden = true; i.addEventListener('change', () => { const L = [...(i.files || [])]; i.remove(); if (L.length) fn(L); }); i.addEventListener('cancel', () => i.remove()); document.body.append(i); i.click(); };
-function alBulk(pi){ // pi = [universo, titolo] da cui si parte, se c'è
-  alPick(true, files => {
+function alBulk(pi, given){ // pi = [universo, titolo] da cui si parte, se c'è
+  (given ? (_, f) => f(given) : alPick)(true, files => {
     let at = 0, url = '', q = '', S0 = pi || null, busy = false; const done = [], order = alMiss(), rank = new Map(order.map((c, i) => [c, i]));
     const d = alOv('', `<header><b>Foto in serie</b>${AL_X}</header><main><div class="ab-p"><div><img alt="La foto da assegnare"></div><div><b></b><p></p></div></div><input type="search" placeholder="Cerca un nome o un titolo" aria-label="Cerca la carta" autocomplete="off" autocorrect="off" spellcheck="false"><div class="ab-l"></div></main><footer><button class="al-b" data-o="u">Annulla l'ultima</button><button class="al-b" data-o="s">Salta</button></footer>`), inp = $('input', d);
     const free = ci => !alPh(ci), row = ci => { const c = CARDS.cards[ci], U = AL.U[AL.pos.get(ci)[0]], w = AL.wh.get(ci), S = AL.B[w[0]].S.find(S => S.L.includes(ci)); return `<button type="button" class="al-l" style="--u:${U.col}" data-o="c" data-i="${ci}"><span>${esc(c.n + (c.a ? ' / ' + c.a : ''))}<small>${esc(CARDS.prods[S.pi][1])}, ${esc(alHead(U)).replace('-', '&#8209;')}</small></span><em>${alGem(alTier(ci)).replace('<svg', `<svg class="t${alTier(ci)}" height="10" style="fill:var(--rc)"`)}</em></button>`; };
@@ -534,7 +534,7 @@ function alBulk(pi){ // pi = [universo, titolo] da cui si parte, se c'è
     d.addEventListener('click', async e => {
       e.stopPropagation(); const b = e.target.closest('[data-o]'); if (!b || busy) return; const o = b.dataset.o; if (o === 'x') end(); else if (o === 's'){ at++; show(); } else if (o === 't'){ S0 = AL.abT[+b.dataset.n]; q = inp.value = ''; inp.blur(); list(); $('main', d).scrollTop = 0; }
       else if (o === 'u'){ const [k, ci] = done.pop(); delete doc.cardPhotos[CARDS.cards[ci].id]; AL.pre.clear(); AL.pg1 = null; markDirty(); at = k; show(); }
-      else if (o === 'c'){ const ci = +b.dataset.i; busy = true; inp.blur(); $('.ab-p p', d).textContent = 'La metto nella tasca…'; let n = null; try { n = await ingestPortrait(files[at]); } catch (err){ console.error(err); } busy = false; if (!n){ $('.ab-p p', d).textContent = 'Questa foto non si apre: saltala.'; return; } alSave(ci, n); done.push([at, ci]); const w = AL.wh.get(ci); S0 = AL.B[w[0]].S.find(S => S.L.includes(ci)); at++; show(); }
+      else if (o === 'c'){ const ci = +b.dataset.i; busy = true; inp.blur(); $('.ab-p p', d).textContent = 'La metto nella tasca…'; let n = null; try { const f = files[at]; if (f.nome){ n = f.nome; pendingFiles.set('img/' + n, f); blobs.set(n, URL.createObjectURL(f)); } else n = await ingestPortrait(f); } catch (err){ console.error(err); } busy = false; if (!n){ $('.ab-p p', d).textContent = 'Questa foto non si apre: saltala.'; return; } alSave(ci, n); done.push([at, ci]); const w = AL.wh.get(ci); S0 = AL.B[w[0]].S.find(S => S.L.includes(ci)); at++; show(); }
     }); show();
   });
 }
